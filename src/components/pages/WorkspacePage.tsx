@@ -173,8 +173,10 @@ export function WorkspacePage({
                     onChange={onPromptChange}
                     options={promptSlots.map((s) => ({ label: s.name, value: s.id }))}
                   />
-                  <div className="helper-text" style={{ marginTop: 6 }}>
-                    当前通用提示词已深度优化，建议谨慎切换以确保输出质量。
+                  <div className="helper-text" style={{ marginTop: 6, lineHeight: 1.7 }}>
+                    温馨提示：绿色人工特征和黄色疑似AI特征都不影响使用哦！
+                    <div>通用模板（可过新版AIGC）；经典模板：使用 AIGC 升级前的逻辑，基本也不会有AI特征，疑似AI占比强，但是风格更加稳重，</div>
+                    {/* <div>经典模板：使用 AIGC 升级前的逻辑，基本也不会有AI特征，疑似AI占比强，但是风格更加稳重，</div> */}
                   </div>
                 </div>
                 {showImageCountSelector ? (
@@ -319,7 +321,7 @@ export function WorkspacePage({
                 <div className="result-loading-overlay">
                   <div className="result-loading-inner">
                     <Spin
-                      indicator={<LoadingOutlined style={{ fontSize: 32, color: "#6366f1" }} spin />}
+                      indicator={<LoadingOutlined style={{ fontSize: 32, color: "#5aa978" }} spin />}
                     />
                     <span className="result-loading-text">正在发送到草稿箱...</span>
                   </div>
@@ -346,8 +348,8 @@ export function WorkspacePage({
                 {resultMarkdown.trim() ? (
                   <span className="results-footer-right">
                     <Popconfirm
-                      title="二次去AI"
-                      description="基于当前稿件定向清洗高风险表达，不重新扩写内容。"
+                      title="二次润色"
+                      description="基于当前稿件做发表前质检，优化表达、事实边界和阅读节奏。"
                       okText="开始优化"
                       cancelText="先不"
                       placement="topRight"
@@ -359,7 +361,7 @@ export function WorkspacePage({
                         icon={<ReloadOutlined />}
                         disabled={isGenerating || isSendingDraft}
                       >
-                        二次去AI
+                        二次润色
                       </Button>
                     </Popconfirm>
                   </span>

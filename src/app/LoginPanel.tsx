@@ -131,7 +131,7 @@ export function LoginPanel({
           <Form className="login-form mt-8" form={form} layout="vertical" onFinish={submit}>
             {mode === "register" ? (
               <Form.Item className="admin-form-item" name="displayName" label="创作者昵称" rules={[{ required: true, message: "请输入昵称" }]}>
-                <Input className="login-input !rounded-full !border-slate-200 !bg-white !px-5 !text-sm !text-slate-900 !shadow-none focus:!border-[#5b43ff]" size="large" placeholder="例如：林大大" onFocus={() => setFocusField("displayName")} onBlur={() => setFocusField(null)} />
+                <Input className="login-input !rounded-full !border-slate-200 !bg-white !px-5 !text-sm !text-slate-900 !shadow-none focus:!border-[#5aa978]" size="large" placeholder="例如：林大大" onFocus={() => setFocusField("displayName")} onBlur={() => setFocusField(null)} />
               </Form.Item>
             ) : null}
             {mode === "register" ? (
@@ -143,7 +143,7 @@ export function LoginPanel({
                 rules={[{ required: true, message: "请输入激活码" }]}
               >
                 <Input
-                  className="login-input !rounded-full !border-slate-200 !bg-white !px-5 !text-sm !text-slate-900 !shadow-none focus:!border-[#5b43ff]"
+                  className="login-input !rounded-full !border-slate-200 !bg-white !px-5 !text-sm !text-slate-900 !shadow-none focus:!border-[#5aa978]"
                   size="large"
                   prefix={<GiftOutlined className="text-slate-400" />}
                   placeholder="例如：ABCDEFGH"
@@ -169,10 +169,10 @@ export function LoginPanel({
                 },
               ]}
             >
-              <Input className="login-input !rounded-full !border-slate-200 !bg-white !px-5 !text-sm !text-slate-900 !shadow-none focus:!border-[#5b43ff]" size="large" prefix={<MailOutlined className="text-slate-400" />} placeholder="name@example.com" onFocus={() => setFocusField("email")} onBlur={() => setFocusField(null)} />
+              <Input className="login-input !rounded-full !border-slate-200 !bg-white !px-5 !text-sm !text-slate-900 !shadow-none focus:!border-[#5aa978]" size="large" prefix={<MailOutlined className="text-slate-400" />} placeholder="name@example.com" onFocus={() => setFocusField("email")} onBlur={() => setFocusField(null)} />
             </Form.Item>
             <Form.Item className="admin-form-item" name="password" label="密码" rules={[{ required: true, message: "请输入密码" }]}>
-              <Input.Password className="login-input !rounded-full !border-slate-200 !bg-white !px-5 !text-sm !text-slate-900 !shadow-none focus:!border-[#5b43ff]" size="large" prefix={<LockOutlined className="text-slate-400" />} placeholder="至少 6 位字符" onFocus={() => setFocusField("password")} onBlur={() => setFocusField(null)} />
+              <Input.Password className="login-input !rounded-full !border-slate-200 !bg-white !px-5 !text-sm !text-slate-900 !shadow-none focus:!border-[#5aa978]" size="large" prefix={<LockOutlined className="text-slate-400" />} placeholder="至少 6 位字符" onFocus={() => setFocusField("password")} onBlur={() => setFocusField(null)} />
             </Form.Item>
             <Button className="login-submit !mt-2 !rounded-full !border-slate-200 !bg-slate-950 !text-sm !font-semibold !text-white hover:!bg-slate-800" type="primary" htmlType="submit" size="large" block loading={loading} icon={<LoginOutlined />}>
               {mode === "login" ? "登录并进入工作台" : "注册账号并继续"}

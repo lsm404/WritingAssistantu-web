@@ -8,33 +8,33 @@ export function Providers({ children }: { children: ReactNode }) {
     <ConfigProvider
       theme={{
         token: {
-          colorPrimary: "#0f172a",
-          colorInfo: "#0f172a",
-          colorLink: "#4856c5",
-          borderRadius: 16,
-          colorBorder: "#e7e5e4",
+          colorPrimary: "#5aa978",
+          colorInfo: "#5aa978",
+          colorLink: "#438c61",
+          borderRadius: 8,
+          colorBorder: "rgba(164, 188, 174, 0.58)",
           colorBgBase: "#ffffff",
           fontFamily: '"HarmonyOS Sans SC", "MiSans", "PingFang SC", "Microsoft YaHei", sans-serif',
         },
         components: {
           Button: {
             controlHeight: 42,
-            borderRadius: 999,
+            borderRadius: 8,
             primaryShadow: "none",
           },
           Card: {
-            borderRadiusLG: 26,
+            borderRadiusLG: 8,
           },
           Drawer: {
             colorBgElevated: "#ffffff",
           },
           Input: {
-            activeBorderColor: "#5b43ff",
-            hoverBorderColor: "#cbd5e1",
+            activeBorderColor: "#5aa978",
+            hoverBorderColor: "#9ebcaa",
           },
           Select: {
-            activeBorderColor: "#5b43ff",
-            hoverBorderColor: "#cbd5e1",
+            activeBorderColor: "#5aa978",
+            hoverBorderColor: "#9ebcaa",
           },
         },
       }}

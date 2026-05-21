@@ -37,10 +37,12 @@ import type {
 } from "../lib/types";
 import {
   emptyWechatAccount,
+  DEFAULT_AIGC_PROMPT_ID,
   defaultArticleDraft,
   defaultDraftMeta,
   defaultPromptSlots,
   extractTitleFromMarkdown,
+  isBuiltInPrompt,
   markdownToWechatHtml,
   type DraftMeta,
   type PromptSlot,
@@ -184,7 +186,7 @@ function InnerApp() {
   accountsRef.current = accounts;
   activeAccountIdRef.current = activeAccountId;
   const [promptSlots, setPromptSlots] = useState<PromptSlot[]>(() => defaultPromptSlots());
-  const [activePromptId, setActivePromptId] = useState("prompt-default");
+  const [activePromptId, setActivePromptId] = useState(DEFAULT_AIGC_PROMPT_ID);
   const [articleDraft, setArticleDraft] = useState<GeneratePayload>(() => defaultArticleDraft());
   const [draftMeta, setDraftMeta] = useState<DraftMeta>(() => defaultDraftMeta());
   const [resultMarkdown, setResultMarkdown] = useState("");
@@ -455,14 +457,14 @@ function InnerApp() {
 
   const updateActivePrompt = async (patch: Partial<PromptSlot>) => {
     if (!activePrompt) return;
-    if (activePrompt.id === "prompt-default") {
+    if (isBuiltInPrompt(activePrompt)) {
       if (patch.name !== undefined && patch.name !== activePrompt.name) {
         message.warning("通用模板不能修改名称，但您可以新建提示词");
       }
       if (patch.content !== undefined) {
         setPromptSlots((current) =>
           current.map((slot) =>
-            slot.id === "prompt-default" ? { ...slot, content: patch.content as string } : slot,
+            slot.id === activePrompt.id ? { ...slot, content: patch.content as string } : slot,
           ),
         );
       }
@@ -499,8 +501,8 @@ function InnerApp() {
         createdAt: pickPromptCreatedAt(raw) ?? new Date().toISOString(),
       };
       setPromptSlots((current) => [...current, newPrompt]);
-      setActivePromptId("prompt-default");
-      setArticleField("systemPrompt", promptSlots.find((slot) => slot.id === "prompt-default")?.content ?? "");
+      setActivePromptId(DEFAULT_AIGC_PROMPT_ID);
+      setArticleField("systemPrompt", promptSlots.find((slot) => slot.id === DEFAULT_AIGC_PROMPT_ID)?.content ?? "");
       message.success("提示词已保存");
       return true;
     } catch (e) {
@@ -517,11 +519,11 @@ function InnerApp() {
       message.warning("请输入提示词名称");
       return false;
     }
-    if (slotId === "prompt-default") {
+    if (isBuiltInPrompt(slotId)) {
       setPromptSlots((current) =>
-        current.map((s) => (s.id === "prompt-default" ? { ...s, content } : s)),
+        current.map((s) => (s.id === slotId ? { ...s, content } : s)),
       );
-      if (activePromptId === "prompt-default") {
+      if (activePromptId === slotId) {
         setArticleField("systemPrompt", content);
       }
       message.success("已保存");
@@ -547,7 +549,7 @@ function InnerApp() {
   };
 
   const deletePromptById = async (id: string) => {
-    if (id === "prompt-default") {
+    if (isBuiltInPrompt(id)) {
       message.warning("无法删除通用模板");
       return;
     }
@@ -556,7 +558,7 @@ function InnerApp() {
       const filtered = promptSlots.filter((p) => p.id !== id);
       setPromptSlots(filtered);
       if (activePromptId === id) {
-        setActivePromptId("prompt-default");
+        setActivePromptId(DEFAULT_AIGC_PROMPT_ID);
         setArticleField("systemPrompt", filtered[0]?.content ?? "");
       }
       message.success("提示词已删除");
@@ -570,7 +572,7 @@ function InnerApp() {
     const target = promptSlots.find((slot) => slot.id === id);
     setActivePromptId(id);
     if (target) setArticleField("systemPrompt", target.content ?? "");
-    if (target && id !== "prompt-default") {
+    if (target && !isBuiltInPrompt(target)) {
       message.warning(GENERIC_PROMPT_SWITCH_WARNING);
     }
   };
@@ -608,7 +610,7 @@ function InnerApp() {
     }
 
     if (error.message === "DE_AI_QUOTA_EXCEEDED") {
-      return "二次去 AI 额度已用完，请等下个周期刷新后再使用。";
+      return "二次润色额度已用完，请等下个周期刷新后再使用。";
     }
 
     if (error.message === "UNAUTHORIZED") {
@@ -623,8 +625,8 @@ function InnerApp() {
       .split("\n")
       .map((line) => line.trim())
       .filter((line) => line && !line.startsWith("![](") && !line.startsWith("# "));
-    
-    const styleRequirement = imagePrompt 
+
+    const styleRequirement = imagePrompt
       ? `图片具体要求：${imagePrompt}`
       : "风格要求：简洁、质感、高级、适合公众号排版配图。";
 
@@ -655,7 +657,7 @@ function InnerApp() {
     }
 
     const lines = articleMd.split("\n");
-    
+
     // 寻找潜在的插入点：优先找二级标题，其次三级标题，最后找段落间隙
     let insertionPoints = lines
       .map((line, index) => ({ line: line.trim(), index, type: 'h2' }))
@@ -689,7 +691,7 @@ function InnerApp() {
       const pointIdx = Math.floor((i * pointCount) / imageCount);
       const point = insertionPoints[pointIdx];
       const imageUrl = imageUrls[i];
-      
+
       // 如果是标题，插入在标题之后；如果是段落起始，插入在段落之前
       const insertAt = point.type === 'p' ? point.index : point.index + 1;
       resultLines.splice(insertAt, 0, "", `![](${imageUrl})`, "");
@@ -819,7 +821,7 @@ function InnerApp() {
             <span
               style={{
                 marginLeft: 6,
-                color: "#7c3aed",
+                color: "#438c61",
                 fontWeight: 800,
                 letterSpacing: "0.02em",
               }}
@@ -1018,7 +1020,8 @@ function InnerApp() {
     }
 
     const requestDraft = isTextOnlyPlan ? { ...articleDraft, imageCount: 0, imagePrompt: "" } : articleDraft;
-    const defaultPrompt = promptSlots.find((slot) => slot.id === "prompt-default");
+    const defaultPrompt = promptSlots.find((slot) => slot.id === DEFAULT_AIGC_PROMPT_ID);
+    const requestPromptVariant = regenerateForDeAi ? "aigc" : activePrompt?.variant || "aigc";
     const requestSystemPrompt = regenerateForDeAi
       ? defaultPrompt?.content ?? ""
       : (requestDraft.systemPrompt ?? "").trim() || activePrompt?.content || "";
@@ -1040,6 +1043,7 @@ function InnerApp() {
           regenerateForDeAi,
           currentArticleMd: regenerateForDeAi ? previousResultMarkdown : undefined,
           systemPrompt: requestSystemPrompt,
+          promptVariant: requestPromptVariant,
         },
         (delta) => {
           setResultMarkdown((prev) => {
@@ -1150,8 +1154,14 @@ function InnerApp() {
       message.warning("当前没有可复制的内容");
       return;
     }
-    if (await copyText(resultMarkdown)) {
-      message.success("Markdown 已复制");
+    // 复制时去掉分段，合并为一整段纯文字
+    const flatText = resultMarkdown
+      .replace(/\r\n/g, "\n")
+      .replace(/\n{2,}/g, "\n")  // 多个空行 → 单个换行
+      .replace(/\n/g, "")         // 去掉所有换行，输出为无分段的纯文字
+      .trim();
+    if (await copyText(flatText)) {
+      message.success("已复制（无分段纯文字）");
     } else {
       message.error("复制失败，请手动复制");
     }
@@ -1216,37 +1226,37 @@ function InnerApp() {
           <div className="header-main-row">
             <div className="header-title">{renderHeaderTitle()}</div>
             <Space className="header-status-actions">
-            <Tag
-              color="default"
-              className={`header-membership-tag ${membershipToneClass}`}
-            >
-              {getMembershipPlanLabel(membership, "未开通会员")}
-            </Tag>
+              <Tag
+                color="default"
+                className={`header-membership-tag ${membershipToneClass}`}
+              >
+                {getMembershipPlanLabel(membership, "未开通会员")}
+              </Tag>
               <span className="header-user-pill">{currentUser.displayName}</span>
             </Space>
           </div>
 
           {activeView === "workspace" ? (
             <Space className="header-workspace-actions">
-                <Button
-                  className="header-send-draft-btn"
-                  icon={<SendOutlined />}
-                  onClick={handleSendDraft}
-                  loading={isSendingDraft}
-                  disabled={isGenerating}
-                >
-                  {isSendingDraft ? "发送中..." : "发送到草稿箱"}
-                </Button>
-                <Button
-                  className="header-generate-btn"
-                  type="primary"
-                  icon={<RocketOutlined />}
-                  onClick={() => void handleGenerateArticle()}
-                  loading={isGenerating}
-                  disabled={isSendingDraft}
-                >
-                  {isGenerating ? "生成中..." : "生成文章"}
-                </Button>
+              <Button
+                className="header-send-draft-btn"
+                icon={<SendOutlined />}
+                onClick={handleSendDraft}
+                loading={isSendingDraft}
+                disabled={isGenerating}
+              >
+                {isSendingDraft ? "发送中..." : "发送到草稿箱"}
+              </Button>
+              <Button
+                className="header-generate-btn"
+                type="primary"
+                icon={<RocketOutlined />}
+                onClick={() => void handleGenerateArticle()}
+                loading={isGenerating}
+                disabled={isSendingDraft}
+              >
+                {isGenerating ? "生成中..." : "生成文章"}
+              </Button>
             </Space>
           ) : null}
         </header>
@@ -1458,7 +1468,7 @@ export default function App() {
     <ConfigProvider
       theme={{
         token: {
-          colorPrimary: "#6366f1",
+          colorPrimary: "#5aa978",
           borderRadius: 8,
           fontSize: 13,
           controlHeight: 34,
