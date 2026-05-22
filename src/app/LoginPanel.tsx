@@ -100,7 +100,7 @@ export function LoginPanel({
           <CharacterStage mouse={mouse} inputActive={inputActive} avertEyes={focusField === "password"} passwordLean={passwordLean} />
 
           <div className="max-w-xl text-white/72">
-            <p className="text-sm leading-7 sm:text-base">代理邀请码注册、多账号管理、AI 写作与草稿箱发送，统一在一个工作台里完成。</p>
+            <p className="text-sm leading-7 sm:text-base">激活码注册、多账号管理、AI 写作与草稿箱发送，统一在一个工作台里完成。</p>
           </div>
         </div>
       </section>
@@ -114,7 +114,7 @@ export function LoginPanel({
                 {mode === "login" ? "Welcome back!" : "Create account"}
               </Title>
               <Paragraph className="!mt-2 !mb-0 !text-sm !leading-6 !text-slate-500">
-                {mode === "login" ? "登录账号，继续你的内容创作流程。" : "使用代理邀请码注册，开启智能写作工作台。"}
+                {mode === "login" ? "登录账号，继续你的内容创作流程。" : "使用代理激活码注册，开启智能写作工作台。"}
               </Paragraph>
             </div>
 
