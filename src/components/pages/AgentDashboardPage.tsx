@@ -26,7 +26,7 @@ export function AgentDashboardPage({ authToken, baseUrl }: Props) {
   const fetchUsers = async () => {
     setLoading(true);
     try {
-      const res = await fetch(`${baseUrl}/api/v1/agent/my-users`, {
+      const res = await fetch(`${baseUrl}/v1/agent/my-users`, {
         headers: {
           Authorization: `Bearer ${authToken}`,
         },

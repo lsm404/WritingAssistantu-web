@@ -58,10 +58,8 @@ function QuotaRow({
   );
 }
 
-function getPlanCategoryLabel(plan?: Pick<MembershipPlan, "planCategory" | "imageMonthlyLimit"> | null) {
-  return (plan?.planCategory ?? ((plan?.imageMonthlyLimit ?? 0) > 0 ? "text_image" : "text_only")) === "text_only"
-    ? "文案创作"
-    : "图文创作";
+function hasImageQuotaPlan(plan?: Pick<MembershipPlan, "planCategory" | "imageMonthlyLimit"> | null) {
+  return (plan?.planCategory ?? ((plan?.imageMonthlyLimit ?? 0) > 0 ? "text_image" : "text_only")) !== "text_only";
 }
 
 export function SettingsPage({ quota, membership }: SettingsPageProps) {
@@ -111,15 +109,15 @@ export function SettingsPage({ quota, membership }: SettingsPageProps) {
               limit={quota?.text.limit ?? 0}
               refreshAt={quota?.text.quotaRefreshAt}
             />
-            {membership?.isActive && getPlanCategoryLabel(membership.plan) === "文案创作" ? null : (
-            <QuotaRow
-              tone="image"
-              label={imageLabel}
-              used={quota?.image.used ?? 0}
-              limit={quota?.image.limit ?? 0}
-              refreshAt={quota?.image.quotaRefreshAt}
-            />
-          )}
+            {membership?.isActive && hasImageQuotaPlan(membership.plan) ? (
+              <QuotaRow
+                tone="image"
+                label={imageLabel}
+                used={quota?.image.used ?? 0}
+                limit={quota?.image.limit ?? 0}
+                refreshAt={quota?.image.quotaRefreshAt}
+              />
+            ) : null}
           </div>
         </section>
       </div>

@@ -2,7 +2,7 @@ import type { NextConfig } from "next";
 
 const apiBaseUrl =
   process.env.NODE_ENV === "production"
-    ? "http://49.235.172.63:3100"
+    ? ""
     : "http://localhost:3100";
 
 const nextConfig: NextConfig = {
@@ -11,11 +11,7 @@ const nextConfig: NextConfig = {
     proxyTimeout: 600_000,
   },
   async rewrites() {
-    return [
-      {
-        source: '/api/:path*',
-        destination: `${apiBaseUrl}/api/:path*`,
-      },
+    const rewrites = [
       { source: '/workspace', destination: '/' },
       { source: '/membership', destination: '/' },
       { source: '/wechat', destination: '/' },
@@ -26,6 +22,15 @@ const nextConfig: NextConfig = {
       { source: '/agent', destination: '/' },
       { source: '/image', destination: '/' },
     ];
+
+    if (apiBaseUrl) {
+      rewrites.unshift({
+        source: '/api/:path*',
+        destination: `${apiBaseUrl}/api/:path*`,
+      });
+    }
+
+    return rewrites;
   },
 };
 
