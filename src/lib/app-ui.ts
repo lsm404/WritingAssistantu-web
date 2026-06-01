@@ -383,9 +383,9 @@ export function defaultDraftMeta(): DraftMeta {
 }
 
 export const lengthOptions: Array<{ label: string; value: ArticleLength }> = [
-  { label: "短文 (900-1200 字)", value: "short" },
-  { label: "中等 (1500-2100 字)", value: "medium" },
-  { label: "长文 (2000-2600 字)", value: "long" },
+  { label: "短文", value: "short" },
+  { label: "中等", value: "medium" },
+  { label: "长文", value: "long" },
 ];
 
 /** 工作台主题字数上限（生成请求校验） */
