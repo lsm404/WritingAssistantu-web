@@ -1,15 +1,24 @@
-import { Button, Input, Popconfirm, Radio, Select, Space, Spin } from "antd";
+import { useEffect, useRef, type ChangeEvent } from "react";
+import { Button, Input, Popconfirm, Popover, Select, Space, Spin, Tooltip } from "antd";
 import {
+  BgColorsOutlined,
   BulbOutlined,
+  BoldOutlined,
   CopyOutlined,
   DeleteOutlined,
   EyeOutlined,
   FileTextOutlined,
+  FontColorsOutlined,
+  FontSizeOutlined,
+  ItalicOutlined,
   LoadingOutlined,
   MenuFoldOutlined,
   MenuUnfoldOutlined,
+  OrderedListOutlined,
   PictureOutlined,
   ReloadOutlined,
+  UnderlineOutlined,
+  UnorderedListOutlined,
 } from "@ant-design/icons";
 import type { GeneratePayload, WechatAccount } from "../../lib/types";
 import {
@@ -23,6 +32,264 @@ import {
 } from "../../lib/app-ui";
 
 const { TextArea } = Input;
+
+const editorTextColors = ["#1f2937", "#ef4444", "#f59e0b", "#10b981", "#2563eb", "#7c3aed"];
+const editorHighlightColors = ["#fef3c7", "#dcfce7", "#dbeafe", "#ede9fe", "#fee2e2", "#f3f4f6"];
+const editorFontSizes = [
+  { label: "小", value: "14px" },
+  { label: "默认", value: "16px" },
+  { label: "中", value: "18px" },
+  { label: "大", value: "20px" },
+  { label: "特大", value: "24px" },
+];
+const EDITOR_IMAGE_MAX_SIDE = 1280;
+const EDITOR_IMAGE_TARGET_BYTES = 900 * 1024;
+
+function escapeHtml(text: string) {
+  return text
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
+function restoreSafeEditorMarkup(html: string) {
+  return html
+    .replace(/&lt;(\/?u)&gt;/g, "<$1>")
+    .replace(
+      /&lt;span\s+style=&quot;((?:color|background-color):#[0-9a-fA-F]{3,6}|font-size:(?:14|16|18|20|24)px)&quot;&gt;([\s\S]*?)&lt;\/span&gt;/g,
+      '<span style="$1">$2</span>',
+    );
+}
+
+function renderInlineEditorMarkdown(text: string) {
+  let html = restoreSafeEditorMarkup(escapeHtml(text));
+  html = html.replace(/!\[([^\]]*)\]\(([^)]+)\)/g, (_match, alt, src) => {
+    const safeAlt = escapeHtml(String(alt || "").trim());
+    const safeSrc = String(src || "").trim();
+    return `<img src="${safeSrc}" alt="${safeAlt}" />`;
+  });
+  html = html.replace(/\[([^\]]+)\]\(([^)]+)\)/g, (_match, label, href) => {
+    const safeHref = String(href || "").trim();
+    return `<a href="${safeHref}">${escapeHtml(String(label || "").trim())}</a>`;
+  });
+  html = html.replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>");
+  html = html.replace(/__([^_]+)__/g, "<strong>$1</strong>");
+  html = html.replace(/(?<!\*)\*([^*\n]+)\*(?!\*)/g, "<em>$1</em>");
+  html = html.replace(/(?<!_)_([^_\n]+)_(?!_)/g, "<em>$1</em>");
+  html = html.replace(/`([^`]+)`/g, "<code>$1</code>");
+  return html;
+}
+
+function markdownToEditorHtml(markdown: string) {
+  const lines = String(markdown || "").replace(/\r\n/g, "\n").split("\n");
+  const html: string[] = [];
+  let paragraph: string[] = [];
+  let listItems: string[] = [];
+  let listTag: "ul" | "ol" | null = null;
+
+  const flushParagraph = () => {
+    if (!paragraph.length) return;
+    html.push(`<p>${renderInlineEditorMarkdown(paragraph.join("<br />"))}</p>`);
+    paragraph = [];
+  };
+
+  const flushList = () => {
+    if (!listTag || !listItems.length) return;
+    html.push(`<${listTag}>${listItems.map((item) => `<li>${renderInlineEditorMarkdown(item)}</li>`).join("")}</${listTag}>`);
+    listItems = [];
+    listTag = null;
+  };
+
+  for (const rawLine of lines) {
+    const line = rawLine.trim();
+    if (!line) {
+      flushParagraph();
+      flushList();
+      continue;
+    }
+
+    const headingMatch = line.match(/^(#{1,6})\s+(.+)$/);
+    if (headingMatch) {
+      flushParagraph();
+      flushList();
+      const level = Math.min(headingMatch[1].length, 6);
+      html.push(`<h${level}>${renderInlineEditorMarkdown(headingMatch[2].trim())}</h${level}>`);
+      continue;
+    }
+
+    const ulMatch = line.match(/^[-*]\s+(.+)$/);
+    if (ulMatch) {
+      flushParagraph();
+      if (listTag && listTag !== "ul") flushList();
+      listTag = "ul";
+      listItems.push(ulMatch[1].trim());
+      continue;
+    }
+
+    const olMatch = line.match(/^\d+\.\s+(.+)$/);
+    if (olMatch) {
+      flushParagraph();
+      if (listTag && listTag !== "ol") flushList();
+      listTag = "ol";
+      listItems.push(olMatch[1].trim());
+      continue;
+    }
+
+    if (/^!\[[^\]]*]\([^)]+\)$/.test(line)) {
+      flushParagraph();
+      flushList();
+      html.push(renderInlineEditorMarkdown(line));
+      continue;
+    }
+
+    flushList();
+    paragraph.push(line);
+  }
+
+  flushParagraph();
+  flushList();
+  return html.join("");
+}
+
+function normalizeCssColor(value: string) {
+  const trimmed = value.trim();
+  const hex = trimmed.match(/^#[0-9a-fA-F]{3,6}$/);
+  if (hex) return trimmed;
+
+  const rgb = trimmed.match(/^rgba?\((\d+),\s*(\d+),\s*(\d+)/i);
+  if (!rgb) return "";
+
+  return [rgb[1], rgb[2], rgb[3]]
+    .map((part) => Number(part).toString(16).padStart(2, "0"))
+    .join("")
+    .replace(/^/, "#");
+}
+
+function getSafeEditorStyle(element: HTMLElement) {
+  const fontSize = element.style.fontSize.trim();
+  if (/^(14|16|18|20|24)px$/.test(fontSize)) return `font-size:${fontSize}`;
+
+  const color = normalizeCssColor(element.style.color);
+  if (color) return `color:${color}`;
+
+  const backgroundColor = normalizeCssColor(element.style.backgroundColor);
+  if (backgroundColor) return `background-color:${backgroundColor}`;
+
+  return "";
+}
+
+function editorNodeToMarkdown(node: Node): string {
+  if (node.nodeType === Node.TEXT_NODE) return node.textContent || "";
+  if (!(node instanceof HTMLElement)) return "";
+
+  const children = Array.from(node.childNodes).map(editorNodeToMarkdown).join("");
+  const tag = node.tagName.toLowerCase();
+
+  if (tag === "br") return "\n";
+  if (tag === "strong" || tag === "b") return `**${children}**`;
+  if (tag === "em" || tag === "i") return `*${children}*`;
+  if (tag === "u") return `<u>${children}</u>`;
+  if (tag === "span") {
+    const safeStyle = getSafeEditorStyle(node);
+    return safeStyle ? `<span style="${safeStyle}">${children}</span>` : children;
+  }
+  if (tag === "a") {
+    const href = node.getAttribute("href") || "";
+    return href ? `[${children}](${href})` : children;
+  }
+  if (tag === "img") {
+    const src = node.getAttribute("src") || "";
+    const alt = node.getAttribute("alt") || "配图";
+    return src ? `![${alt}](${src})` : "";
+  }
+  if (tag === "code") return `\`${children}\``;
+
+  return children;
+}
+
+function editorHtmlToMarkdown(root: HTMLElement) {
+  const blocks: string[] = [];
+
+  Array.from(root.childNodes).forEach((node) => {
+    if (node.nodeType === Node.TEXT_NODE) {
+      const text = (node.textContent || "").trim();
+      if (text) blocks.push(text);
+      return;
+    }
+    if (!(node instanceof HTMLElement)) return;
+
+    const tag = node.tagName.toLowerCase();
+    if (/^h[1-6]$/.test(tag)) {
+      const level = Number(tag.slice(1));
+      const text = editorNodeToMarkdown(node).trim();
+      if (text) blocks.push(`${"#".repeat(level)} ${text}`);
+      return;
+    }
+    if (tag === "ul" || tag === "ol") {
+      const items = Array.from(node.children)
+        .filter((child) => child.tagName.toLowerCase() === "li")
+        .map((child, index) => {
+          const text = editorNodeToMarkdown(child).trim();
+          return tag === "ol" ? `${index + 1}. ${text}` : `- ${text}`;
+        })
+        .filter(Boolean);
+      if (items.length) blocks.push(items.join("\n"));
+      return;
+    }
+    if (tag === "img") {
+      blocks.push(editorNodeToMarkdown(node));
+      return;
+    }
+
+    const text = editorNodeToMarkdown(node).trim();
+    if (text) blocks.push(text);
+  });
+
+  return blocks.join("\n\n").replace(/\n{3,}/g, "\n\n").trim();
+}
+
+function readFileAsDataUrl(file: File) {
+  return new Promise<string>((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => (typeof reader.result === "string" ? resolve(reader.result) : reject(new Error("IMAGE_READ_FAILED")));
+    reader.onerror = () => reject(reader.error ?? new Error("IMAGE_READ_FAILED"));
+    reader.readAsDataURL(file);
+  });
+}
+
+async function compressEditorImage(file: File) {
+  if (file.type === "image/gif") {
+    return readFileAsDataUrl(file);
+  }
+
+  const sourceUrl = await readFileAsDataUrl(file);
+  const image = await new Promise<HTMLImageElement>((resolve, reject) => {
+    const img = new Image();
+    img.onload = () => resolve(img);
+    img.onerror = () => reject(new Error("IMAGE_LOAD_FAILED"));
+    img.src = sourceUrl;
+  });
+
+  const scale = Math.min(1, EDITOR_IMAGE_MAX_SIDE / Math.max(image.naturalWidth, image.naturalHeight));
+  const width = Math.max(1, Math.round(image.naturalWidth * scale));
+  const height = Math.max(1, Math.round(image.naturalHeight * scale));
+  const canvas = document.createElement("canvas");
+  canvas.width = width;
+  canvas.height = height;
+  const context = canvas.getContext("2d");
+  if (!context) return sourceUrl;
+
+  context.drawImage(image, 0, 0, width, height);
+  const qualities = [0.82, 0.72, 0.62, 0.52];
+  let output = canvas.toDataURL("image/jpeg", qualities[0]);
+  for (const quality of qualities.slice(1)) {
+    if (Math.ceil((output.length * 3) / 4) <= EDITOR_IMAGE_TARGET_BYTES) break;
+    output = canvas.toDataURL("image/jpeg", quality);
+  }
+  return output;
+}
 
 type Props = {
   articleDraft: GeneratePayload;
@@ -62,7 +329,6 @@ export function WorkspacePage({
   isSendingDraft = false,
   showImageCountSelector = true,
   imageCountOptions,
-  styleOptions,
   rewriteGoalOptions,
   referenceFocusOptions,
   referenceLevelOptions,
@@ -81,6 +347,154 @@ export function WorkspacePage({
   onPreview,
   onRegenerateArticle,
 }: Props) {
+  const editorRef = useRef<HTMLDivElement | null>(null);
+  const imageFileInputRef = useRef<HTMLInputElement | null>(null);
+  const lastEditorMarkdownRef = useRef("");
+  const savedImageRangeRef = useRef<Range | null>(null);
+
+  useEffect(() => {
+    if (!editorRef.current || resultMarkdown === lastEditorMarkdownRef.current) return;
+    editorRef.current.innerHTML = markdownToEditorHtml(resultMarkdown);
+    lastEditorMarkdownRef.current = resultMarkdown;
+  }, [resultMarkdown]);
+
+  const syncEditorMarkdown = () => {
+    if (!editorRef.current) return;
+    const nextMarkdown = editorHtmlToMarkdown(editorRef.current);
+    lastEditorMarkdownRef.current = nextMarkdown;
+    onResultMarkdownChange(nextMarkdown);
+  };
+
+  const focusEditor = () => {
+    editorRef.current?.focus();
+  };
+
+  const runEditorCommand = (command: string, value?: string) => {
+    focusEditor();
+    document.execCommand(command, false, value);
+    syncEditorMarkdown();
+  };
+
+  const saveEditorSelection = () => {
+    const selection = window.getSelection();
+    if (!selection?.rangeCount || !editorRef.current) return;
+    const range = selection.getRangeAt(0);
+    if (editorRef.current.contains(range.commonAncestorContainer)) {
+      savedImageRangeRef.current = range.cloneRange();
+    }
+  };
+
+  const getSelectionContainer = () => {
+    const selection = window.getSelection();
+    if (!selection?.rangeCount || !editorRef.current) return null;
+    const node = selection.anchorNode;
+    if (!node || !editorRef.current.contains(node)) return null;
+    return node.nodeType === Node.TEXT_NODE ? node.parentElement : node instanceof HTMLElement ? node : null;
+  };
+
+  const getSelectionBlockTag = () => {
+    let element = getSelectionContainer();
+    while (element && element !== editorRef.current) {
+      if (/^H[1-6]$|^P$|^LI$/u.test(element.tagName)) return element.tagName;
+      element = element.parentElement;
+    }
+    return "";
+  };
+
+  const toggleHeading = (level: 1 | 2) => {
+    const nextTag = getSelectionBlockTag() === `H${level}` ? "p" : `h${level}`;
+    runEditorCommand("formatBlock", nextTag);
+  };
+
+  const toggleColorSelection = (type: "color" | "background-color", color: string) => {
+    applySpanStyle(`${type}:${color}`);
+  };
+
+  const toggleFontSizeSelection = (fontSize: string) => {
+    applySpanStyle(`font-size:${fontSize}`);
+  };
+
+  const applySpanStyle = (styleValue: string) => {
+    focusEditor();
+    const selection = window.getSelection();
+    if (!selection?.rangeCount || !editorRef.current) return;
+
+    const range = selection.getRangeAt(0);
+    if (!editorRef.current.contains(range.commonAncestorContainer)) return;
+
+    const selectedElement = getSelectionContainer();
+    const existingSpan = selectedElement?.closest("span");
+    if (existingSpan && editorRef.current.contains(existingSpan) && getSafeEditorStyle(existingSpan) === styleValue) {
+      const parent = existingSpan.parentNode;
+      while (existingSpan.firstChild) parent?.insertBefore(existingSpan.firstChild, existingSpan);
+      parent?.removeChild(existingSpan);
+      syncEditorMarkdown();
+      return;
+    }
+
+    const span = document.createElement("span");
+    const [styleName, styleVal] = styleValue.split(":");
+    span.setAttribute("style", styleValue);
+    span.style.setProperty(styleName, styleVal);
+
+    if (range.collapsed) {
+      span.textContent = "文字";
+      range.insertNode(span);
+      selection.removeAllRanges();
+      const nextRange = document.createRange();
+      nextRange.selectNodeContents(span);
+      selection.addRange(nextRange);
+    } else {
+      span.appendChild(range.extractContents());
+      range.insertNode(span);
+      selection.removeAllRanges();
+      const nextRange = document.createRange();
+      nextRange.selectNodeContents(span);
+      selection.addRange(nextRange);
+    }
+
+    syncEditorMarkdown();
+  };
+
+  const insertImageAtCursor = (imageSrc: string) => {
+    if (!editorRef.current) return;
+
+    const img = document.createElement("img");
+    img.src = imageSrc;
+    img.alt = "配图";
+
+    focusEditor();
+    const selection = window.getSelection();
+    const range = savedImageRangeRef.current;
+
+    if (range && editorRef.current.contains(range.commonAncestorContainer)) {
+      selection?.removeAllRanges();
+      selection?.addRange(range);
+      range.deleteContents();
+      range.insertNode(img);
+      range.setStartAfter(img);
+      range.collapse(true);
+      selection?.removeAllRanges();
+      selection?.addRange(range);
+    } else {
+      editorRef.current.appendChild(img);
+    }
+
+    savedImageRangeRef.current = null;
+    syncEditorMarkdown();
+  };
+
+  const handleImageFileChange = (event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (!file) return;
+    if (!file.type.startsWith("image/")) return;
+
+    void compressEditorImage(file).then(insertImageAtCursor).catch(() => undefined);
+  };
+
+  const editorDisabled = isGenerating || isSendingDraft;
+
   return (
     <div className="workspace-page">
       <div className="workspace-tip-outer">
@@ -90,7 +504,7 @@ export function WorkspacePage({
             <p className="workspace-tip-p">
               <strong className="workspace-tip-kicker">AI 辅助创作：</strong>
               <span>
-                AI 负责效率，你负责深度。 在智能底稿上，勾勒你的专属洞见。朱雀AI检测过于变态，对抗非一日之功，需做长远计，请相信我们，我们一直在努力。
+                AI 负责效率，你负责深度。 在智能底稿上，勾勒你的专属洞见。朱雀AI检测学习速度很快，对抗非一日之功，需做长远计，请相信我们，我们一直在努力。
               </span>
             </p>
           </div>
@@ -149,7 +563,7 @@ export function WorkspacePage({
                       onArticleFieldChange("topic", event.target.value.slice(0, WORKSPACE_TOPIC_MAX_CHARS))
                     }
                     maxLength={WORKSPACE_TOPIC_MAX_CHARS}
-                    autoSize={{ minRows: 1, maxRows: 4 }}
+                    autoSize={{ minRows: 1 }}
                   />
                   <div className="input-counter input-counter--right">
                     {articleDraft.topic.length}/{WORKSPACE_TOPIC_MAX_CHARS}
@@ -183,8 +597,8 @@ export function WorkspacePage({
                     options={promptSlots.map((s) => ({ label: s.name, value: s.id }))}
                   />
                   <div className="helper-text" style={{ marginTop: 6, lineHeight: 1.7 }}>
-                    温馨提示：绿色人工特征和黄色疑似AI特征都不影响使用哦！
-                    <div>通用模板（可过新版AIGC）；经典模板：使用 AIGC 升级前的逻辑，基本也不会有AI特征，疑似AI占比强，但是风格更加稳重，</div>
+                    温馨提示：绿色人工特征和黄色疑似AI特征都不影响使用哦！可以切换下面的提示词来提高效果呢！
+                    <div>通用模板：口语化更强，语义没有经典版好，过朱雀比经典高；经典模板：使用 AIGC 升级前的逻辑，基本也不会有AI特征，疑似AI占比强，但是风格更加稳重，</div>
                     {/* <div>经典模板：使用 AIGC 升级前的逻辑，基本也不会有AI特征，疑似AI占比强，但是风格更加稳重，</div> */}
                   </div>
                 </div>
@@ -298,6 +712,116 @@ export function WorkspacePage({
             <div className="card-title-plain">生成结果</div>
 
             <div className="article-content-area" style={{ position: "relative" }}>
+              <div className="editor-toolbar" aria-label="编辑工具栏">
+                <Tooltip title="一级标题">
+                  <Button size="small" type="text" disabled={editorDisabled} onClick={() => toggleHeading(1)}>
+                    H1
+                  </Button>
+                </Tooltip>
+                <Tooltip title="二级标题">
+                  <Button size="small" type="text" disabled={editorDisabled} onClick={() => toggleHeading(2)}>
+                    H2
+                  </Button>
+                </Tooltip>
+                <Tooltip title="加粗">
+                  <Button size="small" type="text" icon={<BoldOutlined />} disabled={editorDisabled} onClick={() => runEditorCommand("bold")} />
+                </Tooltip>
+                <Tooltip title="斜体">
+                  <Button size="small" type="text" icon={<ItalicOutlined />} disabled={editorDisabled} onClick={() => runEditorCommand("italic")} />
+                </Tooltip>
+                <Tooltip title="下划线">
+                  <Button size="small" type="text" icon={<UnderlineOutlined />} disabled={editorDisabled} onClick={() => runEditorCommand("underline")} />
+                </Tooltip>
+                <Popover
+                  content={
+                    <div className="editor-color-palette">
+                      {editorTextColors.map((color) => (
+                        <button
+                          key={`color-${color}`}
+                          type="button"
+                          className="editor-color-swatch"
+                          style={{ background: color }}
+                          aria-label={`文字颜色 ${color}`}
+                          onClick={() => toggleColorSelection("color", color)}
+                        />
+                      ))}
+                    </div>
+                  }
+                  trigger="click"
+                  placement="bottom"
+                  arrow={false}
+                >
+                  <Button size="small" type="text" icon={<FontColorsOutlined />} disabled={editorDisabled} title="文字颜色" />
+                </Popover>
+                <Popover
+                  content={
+                    <div className="editor-color-palette">
+                      {editorHighlightColors.map((color) => (
+                        <button
+                          key={`background-${color}`}
+                          type="button"
+                          className="editor-color-swatch"
+                          style={{ background: color }}
+                          aria-label={`背景颜色 ${color}`}
+                          onClick={() => toggleColorSelection("background-color", color)}
+                        />
+                      ))}
+                    </div>
+                  }
+                  trigger="click"
+                  placement="bottom"
+                  arrow={false}
+                >
+                  <Button size="small" type="text" icon={<BgColorsOutlined />} disabled={editorDisabled} title="背景颜色" />
+                </Popover>
+                <Popover
+                  content={
+                    <div className="editor-font-size-palette">
+                      {editorFontSizes.map((size) => (
+                        <button
+                          key={size.value}
+                          type="button"
+                          className="editor-font-size-option"
+                          onClick={() => toggleFontSizeSelection(size.value)}
+                        >
+                          {size.label}
+                        </button>
+                      ))}
+                    </div>
+                  }
+                  trigger="click"
+                  placement="bottom"
+                  arrow={false}
+                >
+                  <Button size="small" type="text" icon={<FontSizeOutlined />} disabled={editorDisabled} title="字体大小" />
+                </Popover>
+                <Tooltip title="无序列表">
+                  <Button size="small" type="text" icon={<UnorderedListOutlined />} disabled={editorDisabled} onClick={() => runEditorCommand("insertUnorderedList")} />
+                </Tooltip>
+                <Tooltip title="有序列表">
+                  <Button size="small" type="text" icon={<OrderedListOutlined />} disabled={editorDisabled} onClick={() => runEditorCommand("insertOrderedList")} />
+                </Tooltip>
+                <Tooltip title="上传图片">
+                  <Button
+                    size="small"
+                    type="text"
+                    icon={<PictureOutlined />}
+                    disabled={editorDisabled}
+                    onMouseDown={(event) => {
+                      event.preventDefault();
+                      saveEditorSelection();
+                    }}
+                    onClick={() => imageFileInputRef.current?.click()}
+                  />
+                </Tooltip>
+              </div>
+              <input
+                ref={imageFileInputRef}
+                type="file"
+                accept="image/png,image/jpeg,image/jpg,image/webp,image/gif"
+                style={{ display: "none" }}
+                onChange={handleImageFileChange}
+              />
               {isGenerating && (
                 <div className="image-gen-overlay">
                   <Spin
@@ -306,14 +830,15 @@ export function WorkspacePage({
                   <span className="image-gen-overlay-text">正在生成文章...</span>
                 </div>
               )}
-              <TextArea
-                className="editor-textarea"
-                placeholder={isGenerating ? "" : "文章内容会在这里生成..."}
-                value={resultMarkdown}
-                onChange={(event) => onResultMarkdownChange(event.target.value)}
-                autoSize={false}
-                readOnly={isGenerating}
-                disabled={isSendingDraft}
+              <div
+                ref={editorRef}
+                className="editor-textarea editor-rich-content"
+                contentEditable={!editorDisabled}
+                data-placeholder={isGenerating ? "" : "文章内容会在这里生成..."}
+                onInput={syncEditorMarkdown}
+                onKeyUp={saveEditorSelection}
+                onMouseUp={saveEditorSelection}
+                suppressContentEditableWarning
               />
               {isGeneratingImages && (
                 <div className="image-gen-overlay">

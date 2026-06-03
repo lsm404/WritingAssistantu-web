@@ -174,6 +174,13 @@ function escapeHtml(text: string) {
 
 function renderInlineMarkdown(text: string) {
   let html = escapeHtml(text);
+  const restoreSafeEditorSpans = (value: string) =>
+    value
+      .replace(/&lt;(\/?u)&gt;/g, "<$1>")
+      .replace(
+        /&lt;span\s+style=&quot;((?:color|background-color):#[0-9a-fA-F]{3,6}|font-size:(?:14|16|18|20|24)px)&quot;&gt;([\s\S]*?)&lt;\/span&gt;/g,
+        '<span style="$1">$2</span>',
+      );
   html = html.replace(/!\[([^\]]*)\]\(([^)]+)\)/g, (_match, alt, src) => {
     const cleanAlt = escapeHtml(String(alt || "").trim());
     const cleanSrc = String(src || "").trim();
@@ -189,7 +196,7 @@ function renderInlineMarkdown(text: string) {
   html = html.replace(/(?<!_)_([^_\n]+)_(?!_)/g, "<em>$1</em>");
   html = html.replace(/`([^`]+)`/g, "<code>$1</code>");
   html = html.replace(/&lt;br\s*\/?&gt;/gi, "<br />");
-  return html;
+  return restoreSafeEditorSpans(html);
 }
 
 export function markdownToWechatHtml(markdown: string) {
@@ -389,7 +396,7 @@ export const lengthOptions: Array<{ label: string; value: ArticleLength }> = [
 ];
 
 /** 工作台主题字数上限（生成请求校验） */
-export const WORKSPACE_TOPIC_MAX_CHARS = 1000;
+export const WORKSPACE_TOPIC_MAX_CHARS = 300;
 
 export const modeOptions: Array<{ label: string; value: WritingMode }> = [
   { label: "标准干货", value: "standard" },

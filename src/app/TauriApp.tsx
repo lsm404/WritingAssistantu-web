@@ -658,48 +658,8 @@ function InnerApp() {
       return articleMd;
     }
 
-    const lines = articleMd.split("\n");
-
-    // 寻找潜在的插入点：优先找二级标题，其次三级标题，最后找段落间隙
-    let insertionPoints = lines
-      .map((line, index) => ({ line: line.trim(), index, type: 'h2' }))
-      .filter((item) => item.line.startsWith("## "));
-
-    if (insertionPoints.length === 0) {
-      insertionPoints = lines
-        .map((line, index) => ({ line: line.trim(), index, type: 'h3' }))
-        .filter((item) => item.line.startsWith("### "));
-    }
-
-    if (insertionPoints.length === 0) {
-      // 如果没有标题，寻找段落（空行后的非空行）
-      insertionPoints = lines
-        .map((line, index) => ({ line: line.trim(), index, type: 'p' }))
-        .filter((item, i) => i > 0 && item.line && !lines[i - 1].trim());
-    }
-
-    if (insertionPoints.length === 0) {
-      // 实在找不到结构，则均匀追加到末尾
-      return [articleMd, ...imageUrls.map((url) => `\n![](${url})\n`)].join("\n");
-    }
-
-    const resultLines = [...lines];
-    const pointCount = insertionPoints.length;
-    const imageCount = imageUrls.length;
-
-    // 为了避免 splice 导致索引偏移，我们从后往前插入
-    for (let i = imageCount - 1; i >= 0; i--) {
-      // 均匀选择插入点
-      const pointIdx = Math.floor((i * pointCount) / imageCount);
-      const point = insertionPoints[pointIdx];
-      const imageUrl = imageUrls[i];
-
-      // 如果是标题，插入在标题之后；如果是段落起始，插入在段落之前
-      const insertAt = point.type === 'p' ? point.index : point.index + 1;
-      resultLines.splice(insertAt, 0, "", `![](${imageUrl})`, "");
-    }
-
-    return resultLines.join("\n");
+    const imageBlock = imageUrls.map((url) => `![](${url})`).join("\n\n");
+    return articleMd.trim() ? `${imageBlock}\n\n${articleMd.trimStart()}` : imageBlock;
   };
 
   const generateArticleIllustrations = async ({

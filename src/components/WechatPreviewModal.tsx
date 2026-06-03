@@ -1,4 +1,4 @@
-import ReactMarkdown from "react-markdown";
+import { markdownToWechatHtml } from "../lib/app-ui";
 
 type Props = {
   open: boolean;
@@ -13,6 +13,7 @@ export function WechatPreviewModal({ open, title, accountName, markdown, onClose
 
   const now = new Date();
   const timeStr = `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
+  const previewHtml = markdownToWechatHtml(markdown);
 
   return (
     <div className="phone-preview-overlay" onClick={onClose}>
@@ -75,35 +76,7 @@ export function WechatPreviewModal({ open, title, accountName, markdown, onClose
               </div>
 
               {/* 文章正文（Markdown 渲染） */}
-              <div className="phone-article-content">
-                <ReactMarkdown
-                  components={{
-                    h1: ({ children }) => <h1 className="md-h1">{children}</h1>,
-                    h2: ({ children }) => <h2 className="md-h2">{children}</h2>,
-                    h3: ({ children }) => <h3 className="md-h3">{children}</h3>,
-                    p: ({ children }) => <p className="md-p">{children}</p>,
-                    img: ({ src, alt }) => (
-                      <img
-                        className="md-img"
-                        src={src}
-                        alt={alt}
-                        onError={(e) => {
-                          (e.currentTarget as HTMLImageElement).style.display = "none";
-                        }}
-                      />
-                    ),
-                    strong: ({ children }) => <strong className="md-strong">{children}</strong>,
-                    blockquote: ({ children }) => <blockquote className="md-blockquote">{children}</blockquote>,
-                    ul: ({ children }) => <ul className="md-ul">{children}</ul>,
-                    ol: ({ children }) => <ol className="md-ol">{children}</ol>,
-                    li: ({ children }) => <li className="md-li">{children}</li>,
-                    hr: () => <hr className="md-hr" />,
-                  }}
-                >
-                  {/* 过滤掉第一个 h1 标题（已在上方单独展示） */}
-                  {markdown.replace(/^#\s+.+\n?/, "")}
-                </ReactMarkdown>
-              </div>
+              <div className="phone-article-content" dangerouslySetInnerHTML={{ __html: previewHtml }} />
             </div>
           </div>
 

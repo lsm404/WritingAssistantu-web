@@ -32,6 +32,13 @@ function escapeHtml(text: string) {
 
 function renderInlineMarkdown(text: string) {
   let html = escapeHtml(text);
+  const restoreSafeEditorSpans = (value: string) =>
+    value
+      .replace(/&lt;(\/?u)&gt;/g, "<$1>")
+      .replace(
+        /&lt;span\s+style=&quot;((?:color|background-color):#[0-9a-fA-F]{3,6}|font-size:(?:14|16|18|20|24)px)&quot;&gt;([\s\S]*?)&lt;\/span&gt;/g,
+        '<span style="$1">$2</span>',
+      );
   html = html.replace(/!\[([^\]]*)\]\(([^)]+)\)/g, (_match, alt, src) => {
     const cleanAlt = escapeHtml(String(alt || "").trim());
     const cleanSrc = String(src || "").trim();
@@ -43,7 +50,7 @@ function renderInlineMarkdown(text: string) {
   });
   html = html.replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>");
   html = html.replace(/`([^`]+)`/g, "<code>$1</code>");
-  return html;
+  return restoreSafeEditorSpans(html);
 }
 
 export function markdownToWechatHtml(markdown: string) {
