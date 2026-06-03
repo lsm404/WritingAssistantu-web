@@ -91,6 +91,7 @@ export function markdownToPreviewCopyText(markdown: string) {
   const normalized = stripLeadingTitleHeading(markdown).replace(/\r\n/g, "\n").trim();
   const output: string[] = [];
   let paragraph: string[] = [];
+  const isMarkdownSyntaxOnlyLine = (line: string) => /^(\*\*|__|\*|_|`{1,3}|~~)+$/.test(line.trim());
 
   const pushBlank = () => {
     if (output.length && output[output.length - 1] !== "") {
@@ -108,6 +109,12 @@ export function markdownToPreviewCopyText(markdown: string) {
   for (const rawLine of normalized.split("\n")) {
     const line = rawLine.trim();
     if (!line) {
+      flushParagraph();
+      pushBlank();
+      continue;
+    }
+
+    if (isMarkdownSyntaxOnlyLine(line)) {
       flushParagraph();
       pushBlank();
       continue;
@@ -209,26 +216,15 @@ export function markdownToWechatHtml(markdown: string) {
   let listItems: string[] = [];
   let listTag: "ul" | "ol" | null = null;
   let quoteLines: string[] = [];
-  let pendingBlankLines = 0;
-
-  const flushBlankLines = () => {
-    if (pendingBlankLines <= 0) return;
-    for (let i = 0; i < pendingBlankLines; i += 1) {
-      html.push("<p><br /></p>");
-    }
-    pendingBlankLines = 0;
-  };
 
   const flushParagraph = () => {
     if (!paragraph.length) return;
-    flushBlankLines();
     html.push(`<p>${renderInlineMarkdown(paragraph.join("<br />"))}</p>`);
     paragraph = [];
   };
 
   const flushList = () => {
     if (!listTag || !listItems.length) return;
-    flushBlankLines();
     html.push(`<${listTag}>${listItems.map((item) => `<li>${renderInlineMarkdown(item)}</li>`).join("")}</${listTag}>`);
     listItems = [];
     listTag = null;
@@ -236,7 +232,6 @@ export function markdownToWechatHtml(markdown: string) {
 
   const flushQuote = () => {
     if (!quoteLines.length) return;
-    flushBlankLines();
     html.push(`<blockquote><p>${renderInlineMarkdown(quoteLines.join("<br />"))}</p></blockquote>`);
     quoteLines = [];
   };
@@ -248,13 +243,11 @@ export function markdownToWechatHtml(markdown: string) {
       flushParagraph();
       flushList();
       flushQuote();
-      pendingBlankLines += 1;
       continue;
     }
 
     const headingMatch = line.match(/^(#{1,6})\s+(.+)$/);
     if (headingMatch) {
-      flushBlankLines();
       flushParagraph();
       flushList();
       flushQuote();
@@ -264,7 +257,6 @@ export function markdownToWechatHtml(markdown: string) {
     }
 
     if (/^(-{3,}|\*{3,}|_{3,})$/.test(line)) {
-      flushBlankLines();
       flushParagraph();
       flushList();
       flushQuote();

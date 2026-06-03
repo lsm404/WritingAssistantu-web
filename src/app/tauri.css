@@ -1088,7 +1088,9 @@ body {
 .results-panel {
   flex: 1;
   min-width: 0;
-  overflow-y: auto;
+  display: flex;
+  min-height: 0;
+  overflow: hidden;
   overflow-x: hidden;
 }
 
@@ -1115,6 +1117,7 @@ body {
   display: flex;
   flex-direction: column;
   min-height: 100%;
+  min-width: 0;
 }
 
 .card-header {
@@ -3644,6 +3647,9 @@ body {
 
 .results-panel {
   order: 1;
+  display: flex;
+  min-height: 0;
+  overflow: hidden;
 }
 
 .settings-panel {
@@ -3677,6 +3683,11 @@ body {
 }
 
 .results-card {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  min-width: 0;
   padding: 18px 20px;
   box-shadow: var(--shadow-soft);
 }
@@ -3707,6 +3718,10 @@ body {
 }
 
 .article-content-area {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
   margin-bottom: 12px;
   padding: 16px;
   border: 1px solid rgba(164, 188, 174, 0.34);
@@ -3715,6 +3730,7 @@ body {
 }
 
 .editor-toolbar {
+  flex: 0 0 auto;
   display: flex;
   align-items: center;
   gap: 4px;
@@ -3792,13 +3808,18 @@ body {
 }
 
 .editor-textarea {
-  min-height: 520px;
+  min-height: 0;
   color: #203128;
 }
 
 .editor-rich-content {
+  flex: 1;
   width: 100%;
-  overflow: auto;
+  overflow-y: auto;
+  overflow-x: hidden;
+  color: #2c2c2c;
+  font-size: 16px;
+  line-height: 1.9;
   white-space: normal;
   word-break: break-word;
   outline: none;
@@ -3814,9 +3835,48 @@ body {
 .editor-rich-content h1,
 .editor-rich-content h2,
 .editor-rich-content h3,
+.editor-rich-content h4,
 .editor-rich-content ul,
 .editor-rich-content ol {
   margin-top: 0;
+}
+
+.editor-rich-content h1 {
+  margin: 1.5em 0 0.75em;
+  color: #111111;
+  font-size: 22px;
+  font-weight: 600;
+  line-height: 1.5;
+}
+
+.editor-rich-content h2 {
+  margin: 1.5em 0 0.75em;
+  padding-left: 0;
+  border-left: 0;
+  color: #111111;
+  font-size: 20px;
+  font-weight: 600;
+  line-height: 1.5;
+}
+
+.editor-rich-content h3 {
+  margin: 1.5em 0 0.75em;
+  color: #111111;
+  font-size: 18px;
+  font-weight: 600;
+  line-height: 1.5;
+}
+
+.editor-rich-content h4 {
+  margin: 1.25em 0 0.65em;
+  color: #222222;
+  font-size: 17px;
+  font-weight: 600;
+  line-height: 1.55;
+}
+
+.editor-rich-content p {
+  margin: 0 0 1em;
 }
 
 .editor-rich-content img {
@@ -3831,6 +3891,7 @@ body {
 }
 
 .results-footer {
+  flex: 0 0 auto;
   padding-top: 12px;
   border-top-color: rgba(164, 188, 174, 0.36);
 }
@@ -4309,7 +4370,7 @@ body {
   }
 
   .results-card {
-    min-height: auto;
+    min-height: min(720px, calc(100vh - 190px));
   }
 }
 
@@ -4488,16 +4549,21 @@ body {
 .results-panel {
   order: initial;
   flex: 1;
+  display: flex;
   width: auto;
   max-width: none;
   min-width: 0;
-  overflow-y: auto;
-  overflow-x: hidden;
+  min-height: 0;
+  overflow: hidden;
 }
 
 .results-card {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
   padding: 18px;
-  min-height: 100%;
+  min-height: 0;
+  min-width: 0;
 }
 
 .settings-panel .ui-card {
@@ -4519,6 +4585,8 @@ body {
 }
 
 .article-content-area {
+  flex: 1;
+  min-height: 0;
   padding: 14px 0 0;
   margin-bottom: 14px;
   border: 0;
@@ -4528,7 +4596,7 @@ body {
 }
 
 .editor-textarea {
-  min-height: 420px;
+  min-height: 0;
 }
 
 .results-footer {
@@ -4791,5 +4859,87 @@ body {
 @media (max-width: 420px) {
   .editor-textarea {
     min-height: 300px;
+  }
+}
+
+@media (min-width: 961px) {
+  .results-panel {
+    display: flex !important;
+    min-height: 0;
+    overflow: hidden !important;
+  }
+
+  .results-card {
+    display: flex !important;
+    flex: 1;
+    flex-direction: column;
+    min-height: 0;
+    min-width: 0;
+  }
+
+  .article-content-area {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-height: 0;
+  }
+
+  .editor-toolbar,
+  .results-footer {
+    flex: 0 0 auto;
+  }
+
+  .editor-rich-content.editor-textarea {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    overflow-x: hidden;
+  }
+}
+
+@media (min-width: 961px) and (max-width: 1400px) {
+  .results-card {
+    height: min(720px, calc(100vh - 190px));
+    min-height: 520px;
+  }
+}
+
+@media (max-width: 960px) {
+  .app-container {
+    overflow: hidden;
+  }
+
+  .main-wrapper {
+    min-height: 0;
+    overflow-y: auto !important;
+    overflow-x: hidden;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .workspace-page,
+  .panels-row {
+    min-height: 0;
+    overflow: visible !important;
+  }
+
+  .results-panel {
+    display: block !important;
+    overflow: visible !important;
+  }
+
+  .results-card {
+    display: block !important;
+    height: auto !important;
+    min-height: 0 !important;
+  }
+
+  .article-content-area {
+    display: block;
+    min-height: 0;
+  }
+
+  .editor-rich-content.editor-textarea {
+    min-height: 300px;
+    overflow: visible;
   }
 }

@@ -1,5 +1,14 @@
 import { useEffect, useRef, type ChangeEvent } from "react";
-import { Button, Input, Popconfirm, Popover, Select, Space, Spin, Tooltip } from "antd";
+import {
+  Button,
+  Input,
+  Popconfirm,
+  Popover,
+  Select,
+  Space,
+  Spin,
+  Tooltip,
+} from "antd";
 import {
   BgColorsOutlined,
   BulbOutlined,
@@ -33,8 +42,22 @@ import {
 
 const { TextArea } = Input;
 
-const editorTextColors = ["#1f2937", "#ef4444", "#f59e0b", "#10b981", "#2563eb", "#7c3aed"];
-const editorHighlightColors = ["#fef3c7", "#dcfce7", "#dbeafe", "#ede9fe", "#fee2e2", "#f3f4f6"];
+const editorTextColors = [
+  "#1f2937",
+  "#ef4444",
+  "#f59e0b",
+  "#10b981",
+  "#2563eb",
+  "#7c3aed",
+];
+const editorHighlightColors = [
+  "#fef3c7",
+  "#dcfce7",
+  "#dbeafe",
+  "#ede9fe",
+  "#fee2e2",
+  "#f3f4f6",
+];
 const editorFontSizes = [
   { label: "小", value: "14px" },
   { label: "默认", value: "16px" },
@@ -57,14 +80,16 @@ function escapeHtml(text: string) {
 function restoreSafeEditorMarkup(html: string) {
   return html
     .replace(/&lt;(\/?u)&gt;/g, "<$1>")
+    .replace(/&lt;br\s*\/?&gt;/gi, "<br />")
     .replace(
       /&lt;span\s+style=&quot;((?:color|background-color):#[0-9a-fA-F]{3,6}|font-size:(?:14|16|18|20|24)px)&quot;&gt;([\s\S]*?)&lt;\/span&gt;/g,
-      '<span style="$1">$2</span>',
+      '<span style="$1">$2</span>'
     );
 }
 
 function renderInlineEditorMarkdown(text: string) {
   let html = restoreSafeEditorMarkup(escapeHtml(text));
+  html = html.replace(/\n/g, "<br />");
   html = html.replace(/!\[([^\]]*)\]\(([^)]+)\)/g, (_match, alt, src) => {
     const safeAlt = escapeHtml(String(alt || "").trim());
     const safeSrc = String(src || "").trim();
@@ -72,7 +97,9 @@ function renderInlineEditorMarkdown(text: string) {
   });
   html = html.replace(/\[([^\]]+)\]\(([^)]+)\)/g, (_match, label, href) => {
     const safeHref = String(href || "").trim();
-    return `<a href="${safeHref}">${escapeHtml(String(label || "").trim())}</a>`;
+    return `<a href="${safeHref}">${escapeHtml(
+      String(label || "").trim()
+    )}</a>`;
   });
   html = html.replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>");
   html = html.replace(/__([^_]+)__/g, "<strong>$1</strong>");
@@ -83,7 +110,9 @@ function renderInlineEditorMarkdown(text: string) {
 }
 
 function markdownToEditorHtml(markdown: string) {
-  const lines = String(markdown || "").replace(/\r\n/g, "\n").split("\n");
+  const lines = String(markdown || "")
+    .replace(/\r\n/g, "\n")
+    .split("\n");
   const html: string[] = [];
   let paragraph: string[] = [];
   let listItems: string[] = [];
@@ -91,13 +120,17 @@ function markdownToEditorHtml(markdown: string) {
 
   const flushParagraph = () => {
     if (!paragraph.length) return;
-    html.push(`<p>${renderInlineEditorMarkdown(paragraph.join("<br />"))}</p>`);
+    html.push(`<p>${renderInlineEditorMarkdown(paragraph.join("\n"))}</p>`);
     paragraph = [];
   };
 
   const flushList = () => {
     if (!listTag || !listItems.length) return;
-    html.push(`<${listTag}>${listItems.map((item) => `<li>${renderInlineEditorMarkdown(item)}</li>`).join("")}</${listTag}>`);
+    html.push(
+      `<${listTag}>${listItems
+        .map((item) => `<li>${renderInlineEditorMarkdown(item)}</li>`)
+        .join("")}</${listTag}>`
+    );
     listItems = [];
     listTag = null;
   };
@@ -115,7 +148,11 @@ function markdownToEditorHtml(markdown: string) {
       flushParagraph();
       flushList();
       const level = Math.min(headingMatch[1].length, 6);
-      html.push(`<h${level}>${renderInlineEditorMarkdown(headingMatch[2].trim())}</h${level}>`);
+      html.push(
+        `<h${level}>${renderInlineEditorMarkdown(
+          headingMatch[2].trim()
+        )}</h${level}>`
+      );
       continue;
     }
 
@@ -181,19 +218,24 @@ function getSafeEditorStyle(element: HTMLElement) {
 }
 
 function editorNodeToMarkdown(node: Node): string {
-  if (node.nodeType === Node.TEXT_NODE) return node.textContent || "";
+  if (node.nodeType === Node.TEXT_NODE)
+    return (node.textContent || "").replace(/<br\s*\/?>/gi, "\n");
   if (!(node instanceof HTMLElement)) return "";
 
-  const children = Array.from(node.childNodes).map(editorNodeToMarkdown).join("");
+  const children = Array.from(node.childNodes)
+    .map(editorNodeToMarkdown)
+    .join("");
   const tag = node.tagName.toLowerCase();
 
   if (tag === "br") return "\n";
-  if (tag === "strong" || tag === "b") return `**${children}**`;
-  if (tag === "em" || tag === "i") return `*${children}*`;
-  if (tag === "u") return `<u>${children}</u>`;
+  if (tag === "strong" || tag === "b") return children.trim() ? `**${children}**` : "";
+  if (tag === "em" || tag === "i") return children.trim() ? `*${children}*` : "";
+  if (tag === "u") return children.trim() ? `<u>${children}</u>` : "";
   if (tag === "span") {
     const safeStyle = getSafeEditorStyle(node);
-    return safeStyle ? `<span style="${safeStyle}">${children}</span>` : children;
+    return safeStyle
+      ? `<span style="${safeStyle}">${children}</span>`
+      : children;
   }
   if (tag === "a") {
     const href = node.getAttribute("href") || "";
@@ -204,7 +246,7 @@ function editorNodeToMarkdown(node: Node): string {
     const alt = node.getAttribute("alt") || "配图";
     return src ? `![${alt}](${src})` : "";
   }
-  if (tag === "code") return `\`${children}\``;
+  if (tag === "code") return children.trim() ? `\`${children}\`` : "";
 
   return children;
 }
@@ -247,14 +289,29 @@ function editorHtmlToMarkdown(root: HTMLElement) {
     if (text) blocks.push(text);
   });
 
-  return blocks.join("\n\n").replace(/\n{3,}/g, "\n\n").trim();
+  return blocks
+    .join("\n\n")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
+}
+
+function normalizeEditorMarkdown(markdown: string) {
+  return String(markdown || "")
+    .replace(/<br\s*\/?>/gi, "\n")
+    .replace(/[ \t]+\n/g, "\n")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
 }
 
 function readFileAsDataUrl(file: File) {
   return new Promise<string>((resolve, reject) => {
     const reader = new FileReader();
-    reader.onload = () => (typeof reader.result === "string" ? resolve(reader.result) : reject(new Error("IMAGE_READ_FAILED")));
-    reader.onerror = () => reject(reader.error ?? new Error("IMAGE_READ_FAILED"));
+    reader.onload = () =>
+      typeof reader.result === "string"
+        ? resolve(reader.result)
+        : reject(new Error("IMAGE_READ_FAILED"));
+    reader.onerror = () =>
+      reject(reader.error ?? new Error("IMAGE_READ_FAILED"));
     reader.readAsDataURL(file);
   });
 }
@@ -272,7 +329,10 @@ async function compressEditorImage(file: File) {
     img.src = sourceUrl;
   });
 
-  const scale = Math.min(1, EDITOR_IMAGE_MAX_SIDE / Math.max(image.naturalWidth, image.naturalHeight));
+  const scale = Math.min(
+    1,
+    EDITOR_IMAGE_MAX_SIDE / Math.max(image.naturalWidth, image.naturalHeight)
+  );
   const width = Math.max(1, Math.round(image.naturalWidth * scale));
   const height = Math.max(1, Math.round(image.naturalHeight * scale));
   const canvas = document.createElement("canvas");
@@ -311,7 +371,10 @@ type Props = {
   activePromptId: string;
   onPromptChange: (id: string) => void;
   onToggleSettings: () => void;
-  onArticleFieldChange: <K extends keyof GeneratePayload>(key: K, value: GeneratePayload[K]) => void;
+  onArticleFieldChange: <K extends keyof GeneratePayload>(
+    key: K,
+    value: GeneratePayload[K]
+  ) => void;
   onResultMarkdownChange: (value: string) => void;
   onSourceFilePick: () => void;
   onCopyMarkdown: () => void;
@@ -353,14 +416,21 @@ export function WorkspacePage({
   const savedImageRangeRef = useRef<Range | null>(null);
 
   useEffect(() => {
-    if (!editorRef.current || resultMarkdown === lastEditorMarkdownRef.current) return;
-    editorRef.current.innerHTML = markdownToEditorHtml(resultMarkdown);
-    lastEditorMarkdownRef.current = resultMarkdown;
+    const normalizedMarkdown = normalizeEditorMarkdown(resultMarkdown);
+    if (
+      !editorRef.current ||
+      normalizedMarkdown === lastEditorMarkdownRef.current
+    )
+      return;
+    editorRef.current.innerHTML = markdownToEditorHtml(normalizedMarkdown);
+    lastEditorMarkdownRef.current = normalizedMarkdown;
   }, [resultMarkdown]);
 
   const syncEditorMarkdown = () => {
     if (!editorRef.current) return;
-    const nextMarkdown = editorHtmlToMarkdown(editorRef.current);
+    const nextMarkdown = normalizeEditorMarkdown(
+      editorHtmlToMarkdown(editorRef.current)
+    );
     lastEditorMarkdownRef.current = nextMarkdown;
     onResultMarkdownChange(nextMarkdown);
   };
@@ -389,7 +459,11 @@ export function WorkspacePage({
     if (!selection?.rangeCount || !editorRef.current) return null;
     const node = selection.anchorNode;
     if (!node || !editorRef.current.contains(node)) return null;
-    return node.nodeType === Node.TEXT_NODE ? node.parentElement : node instanceof HTMLElement ? node : null;
+    return node.nodeType === Node.TEXT_NODE
+      ? node.parentElement
+      : node instanceof HTMLElement
+      ? node
+      : null;
   };
 
   const getSelectionBlockTag = () => {
@@ -401,12 +475,84 @@ export function WorkspacePage({
     return "";
   };
 
-  const toggleHeading = (level: 1 | 2) => {
-    const nextTag = getSelectionBlockTag() === `H${level}` ? "p" : `h${level}`;
-    runEditorCommand("formatBlock", nextTag);
+  const toggleHeading = (level: 1 | 2 | 3 | 4) => {
+    focusEditor();
+    const selection = window.getSelection();
+    if (!selection?.rangeCount || !editorRef.current) return;
+
+    const nextTagFor = (element: HTMLElement) =>
+      element.tagName === `H${level}` ? "p" : `h${level}`;
+    const replaceBlockTag = (element: HTMLElement, nextTag: string) => {
+      const replacement = document.createElement(nextTag);
+      replacement.innerHTML = element.innerHTML;
+      element.replaceWith(replacement);
+      return replacement;
+    };
+
+    const range = selection.getRangeAt(0);
+    if (!editorRef.current.contains(range.commonAncestorContainer)) return;
+
+    const selectedBlocks = Array.from(editorRef.current.children).filter(
+      (child): child is HTMLElement => {
+        if (!(child instanceof HTMLElement) || child.tagName === "IMG")
+          return false;
+        if (!/^H[1-6]$|^P$|^UL$|^OL$/u.test(child.tagName)) return false;
+        try {
+          return range.intersectsNode(child);
+        } catch {
+          return false;
+        }
+      }
+    );
+
+    if (!range.collapsed && selectedBlocks.length) {
+      const convertedBlocks = selectedBlocks.map((block) => {
+        if (block.tagName === "UL" || block.tagName === "OL") return block;
+        return replaceBlockTag(block, nextTagFor(block));
+      });
+      const firstConverted =
+        convertedBlocks.find(
+          (block) => block.tagName !== "UL" && block.tagName !== "OL"
+        ) || convertedBlocks[0];
+      selection.removeAllRanges();
+      const nextRange = document.createRange();
+      nextRange.selectNodeContents(firstConverted);
+      selection.addRange(nextRange);
+      syncEditorMarkdown();
+      return;
+    }
+
+    const blockTag = getSelectionBlockTag();
+    let element = getSelectionContainer();
+    while (
+      element &&
+      element !== editorRef.current &&
+      !/^H[1-6]$|^P$|^LI$/u.test(element.tagName)
+    ) {
+      element = element.parentElement;
+    }
+
+    const target = element && element !== editorRef.current ? element : null;
+    if (target && target.tagName !== "LI") {
+      const replacement = replaceBlockTag(target, nextTagFor(target));
+      selection.removeAllRanges();
+      const nextRange = document.createRange();
+      nextRange.selectNodeContents(replacement);
+      selection.addRange(nextRange);
+      syncEditorMarkdown();
+      return;
+    }
+
+    runEditorCommand(
+      "formatBlock",
+      blockTag === `H${level}` ? "p" : `h${level}`
+    );
   };
 
-  const toggleColorSelection = (type: "color" | "background-color", color: string) => {
+  const toggleColorSelection = (
+    type: "color" | "background-color",
+    color: string
+  ) => {
     applySpanStyle(`${type}:${color}`);
   };
 
@@ -419,14 +565,29 @@ export function WorkspacePage({
     const selection = window.getSelection();
     if (!selection?.rangeCount || !editorRef.current) return;
 
+    const savedRange = savedImageRangeRef.current;
+    if (
+      savedRange &&
+      editorRef.current.contains(savedRange.commonAncestorContainer)
+    ) {
+      selection.removeAllRanges();
+      selection.addRange(savedRange);
+    }
+
     const range = selection.getRangeAt(0);
     if (!editorRef.current.contains(range.commonAncestorContainer)) return;
+    if (range.collapsed) return;
 
     const selectedElement = getSelectionContainer();
     const existingSpan = selectedElement?.closest("span");
-    if (existingSpan && editorRef.current.contains(existingSpan) && getSafeEditorStyle(existingSpan) === styleValue) {
+    if (
+      existingSpan &&
+      editorRef.current.contains(existingSpan) &&
+      getSafeEditorStyle(existingSpan) === styleValue
+    ) {
       const parent = existingSpan.parentNode;
-      while (existingSpan.firstChild) parent?.insertBefore(existingSpan.firstChild, existingSpan);
+      while (existingSpan.firstChild)
+        parent?.insertBefore(existingSpan.firstChild, existingSpan);
       parent?.removeChild(existingSpan);
       syncEditorMarkdown();
       return;
@@ -437,22 +598,14 @@ export function WorkspacePage({
     span.setAttribute("style", styleValue);
     span.style.setProperty(styleName, styleVal);
 
-    if (range.collapsed) {
-      span.textContent = "文字";
-      range.insertNode(span);
-      selection.removeAllRanges();
-      const nextRange = document.createRange();
-      nextRange.selectNodeContents(span);
-      selection.addRange(nextRange);
-    } else {
-      span.appendChild(range.extractContents());
-      range.insertNode(span);
-      selection.removeAllRanges();
-      const nextRange = document.createRange();
-      nextRange.selectNodeContents(span);
-      selection.addRange(nextRange);
-    }
+    span.appendChild(range.extractContents());
+    range.insertNode(span);
+    selection.removeAllRanges();
+    const nextRange = document.createRange();
+    nextRange.selectNodeContents(span);
+    selection.addRange(nextRange);
 
+    savedImageRangeRef.current = null;
     syncEditorMarkdown();
   };
 
@@ -490,7 +643,9 @@ export function WorkspacePage({
     if (!file) return;
     if (!file.type.startsWith("image/")) return;
 
-    void compressEditorImage(file).then(insertImageAtCursor).catch(() => undefined);
+    void compressEditorImage(file)
+      .then(insertImageAtCursor)
+      .catch(() => undefined);
   };
 
   const editorDisabled = isGenerating || isSendingDraft;
@@ -504,21 +659,39 @@ export function WorkspacePage({
             <p className="workspace-tip-p">
               <strong className="workspace-tip-kicker">AI 辅助创作：</strong>
               <span>
-                AI 负责效率，你负责深度。 在智能底稿上，勾勒你的专属洞见。朱雀AI检测学习速度很快，对抗非一日之功，需做长远计，请相信我们，我们一直在努力。
+                AI 负责效率，你负责深度。
+                在智能底稿上，勾勒你的专属洞见。朱雀AI检测学习速度很快，对抗非一日之功，需做长远计，请相信我们，我们一直在努力。
               </span>
             </p>
           </div>
         </div>
       </div>
 
-      <div className={`panels-row${showImageCountSelector ? "" : " panels-row--text-only"}`}>
-        <section className={`settings-panel${settingsCollapsed ? " settings-panel--collapsed" : ""}`}>
+      <div
+        className={`panels-row${
+          showImageCountSelector ? "" : " panels-row--text-only"
+        }`}
+      >
+        <section
+          className={`settings-panel${
+            settingsCollapsed ? " settings-panel--collapsed" : ""
+          }`}
+        >
           <div className="ui-card">
-            <div className={`card-header${settingsCollapsed ? " card-header--icon-only" : ""}`}>
+            <div
+              className={`card-header${
+                settingsCollapsed ? " card-header--icon-only" : ""
+              }`}
+            >
               {!settingsCollapsed ? (
                 <>
                   <span className="card-title">创作设置</span>
-                  <Button type="text" size="small" icon={<MenuFoldOutlined />} onClick={onToggleSettings}>
+                  <Button
+                    type="text"
+                    size="small"
+                    icon={<MenuFoldOutlined />}
+                    onClick={onToggleSettings}
+                  >
                     收起
                   </Button>
                 </>
@@ -560,7 +733,10 @@ export function WorkspacePage({
                     placeholder="输入文章主题或核心观点"
                     value={articleDraft.topic}
                     onChange={(event) =>
-                      onArticleFieldChange("topic", event.target.value.slice(0, WORKSPACE_TOPIC_MAX_CHARS))
+                      onArticleFieldChange(
+                        "topic",
+                        event.target.value.slice(0, WORKSPACE_TOPIC_MAX_CHARS)
+                      )
                     }
                     maxLength={WORKSPACE_TOPIC_MAX_CHARS}
                     autoSize={{ minRows: 1 }}
@@ -573,10 +749,21 @@ export function WorkspacePage({
                 <div className="form-item">
                   <div className="form-item-label">公众号</div>
                   <Select
-                    placeholder={accounts.length ? "选择公众号" : "请先在「公众号」页添加配置"}
-                    value={accounts.some((a) => a.id === activeAccountId) ? activeAccountId : undefined}
+                    placeholder={
+                      accounts.length
+                        ? "选择公众号"
+                        : "请先在「公众号」页添加配置"
+                    }
+                    value={
+                      accounts.some((a) => a.id === activeAccountId)
+                        ? activeAccountId
+                        : undefined
+                    }
                     onChange={onAccountChange}
-                    options={accounts.map((a) => ({ label: a.name, value: a.id }))}
+                    options={accounts.map((a) => ({
+                      label: a.name,
+                      value: a.id,
+                    }))}
                   />
                 </div>
                 <div className="form-item">
@@ -592,28 +779,57 @@ export function WorkspacePage({
                   <div className="form-item-label">提示词</div>
                   <Select
                     placeholder="选择提示词模板"
-                    value={promptSlots.some((s) => s.id === activePromptId) ? activePromptId : undefined}
+                    value={
+                      promptSlots.some((s) => s.id === activePromptId)
+                        ? activePromptId
+                        : undefined
+                    }
                     onChange={onPromptChange}
-                    options={promptSlots.map((s) => ({ label: s.name, value: s.id }))}
+                    options={promptSlots.map((s) => ({
+                      label: s.name,
+                      value: s.id,
+                    }))}
                   />
-                  <div className="helper-text" style={{ marginTop: 6, lineHeight: 1.7 }}>
-                    温馨提示：绿色人工特征和黄色疑似AI特征都不影响使用哦！可以切换下面的提示词来提高效果呢！
-                    <div>通用模板：口语化更强，语义没有经典版好，过朱雀比经典高；经典模板：使用 AIGC 升级前的逻辑，基本也不会有AI特征，疑似AI占比强，但是风格更加稳重，</div>
+                  <div
+                    className="helper-text"
+                    style={{ marginTop: 6, lineHeight: 1.7 }}
+                  >
+                    温馨提示：黄色疑似AI特征不影响使用哦！切换下面的提示词可能会有不一样的效果！
+                    <div>
+                      通用模板：口语化更强；经典模板：使用 AIGC
+                      升级前的逻辑，风格更加稳重。
+                    </div>
                     {/* <div>经典模板：使用 AIGC 升级前的逻辑，基本也不会有AI特征，疑似AI占比强，但是风格更加稳重，</div> */}
                   </div>
                 </div>
                 {showImageCountSelector ? (
                   <div className="form-item">
-                    <div className="form-item-label">{"\u914d\u56fe\u6570\u91cf"}</div>
+                    <div className="form-item-label">
+                      {"\u914d\u56fe\u6570\u91cf"}
+                    </div>
                     <Select
-                      value={workspaceOptionalImageCountValue(articleDraft.imageCount)}
-                      onChange={(value) => onArticleFieldChange("imageCount", parseWorkspaceOptionalImageCount(value))}
+                      value={workspaceOptionalImageCountValue(
+                        articleDraft.imageCount
+                      )}
+                      onChange={(value) =>
+                        onArticleFieldChange(
+                          "imageCount",
+                          parseWorkspaceOptionalImageCount(value)
+                        )
+                      }
                       options={imageCountOptions}
                     />
                   </div>
                 ) : null}
 
-                <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "14px", marginTop: "4px" }}>
+                <div
+                  style={{
+                    display: "grid",
+                    gridTemplateColumns: "1fr 1fr",
+                    gap: "14px",
+                    marginTop: "4px",
+                  }}
+                >
                   {/* <div className="form-item">
                     <div className="form-item-label">模式</div>
                     <Select
@@ -627,16 +843,22 @@ export function WorkspacePage({
                       options={modeOptions}
                     />
                   </div> */}
-                  {showImageCountSelector && (articleDraft.imageCount ?? 0) > 0 && (
-                    <div className="form-item" style={{ gridColumn: "span 2" }}>
-                      <div className="form-item-label">图片要求</div>
-                      <Input
-                        placeholder="可选，例如：极简画风、商务科技感、温暖治愈等"
-                        value={articleDraft.imagePrompt}
-                        onChange={(e) => onArticleFieldChange("imagePrompt", e.target.value)}
-                      />
-                    </div>
-                  )}
+                  {showImageCountSelector &&
+                    (articleDraft.imageCount ?? 0) > 0 && (
+                      <div
+                        className="form-item"
+                        style={{ gridColumn: "span 2" }}
+                      >
+                        <div className="form-item-label">图片要求</div>
+                        <Input
+                          placeholder="可选，例如：极简画风、商务科技感、温暖治愈等"
+                          value={articleDraft.imagePrompt}
+                          onChange={(e) =>
+                            onArticleFieldChange("imagePrompt", e.target.value)
+                          }
+                        />
+                      </div>
+                    )}
                 </div>
 
                 {articleDraft.creationMode === "rewrite" ? (
@@ -645,11 +867,15 @@ export function WorkspacePage({
                       <div className="form-item">
                         <div className="form-item-label">改写目标</div>
                         <Select
-                          value={workspaceOptionalEnumValue(articleDraft.rewriteGoal)}
+                          value={workspaceOptionalEnumValue(
+                            articleDraft.rewriteGoal
+                          )}
                           onChange={(value) =>
                             onArticleFieldChange(
                               "rewriteGoal",
-                              parseWorkspaceOptionalEnum<NonNullable<GeneratePayload["rewriteGoal"]>>(value),
+                              parseWorkspaceOptionalEnum<
+                                NonNullable<GeneratePayload["rewriteGoal"]>
+                              >(value)
                             )
                           }
                           options={rewriteGoalOptions}
@@ -658,11 +884,15 @@ export function WorkspacePage({
                       <div className="form-item">
                         <div className="form-item-label">参考重点</div>
                         <Select
-                          value={workspaceOptionalEnumValue(articleDraft.referenceFocus)}
+                          value={workspaceOptionalEnumValue(
+                            articleDraft.referenceFocus
+                          )}
                           onChange={(value) =>
                             onArticleFieldChange(
                               "referenceFocus",
-                              parseWorkspaceOptionalEnum<NonNullable<GeneratePayload["referenceFocus"]>>(value),
+                              parseWorkspaceOptionalEnum<
+                                NonNullable<GeneratePayload["referenceFocus"]>
+                              >(value)
                             )
                           }
                           options={referenceFocusOptions}
@@ -671,11 +901,15 @@ export function WorkspacePage({
                       <div className="form-item">
                         <div className="form-item-label">参考强度</div>
                         <Select
-                          value={workspaceOptionalEnumValue(articleDraft.referenceLevel)}
+                          value={workspaceOptionalEnumValue(
+                            articleDraft.referenceLevel
+                          )}
                           onChange={(value) =>
                             onArticleFieldChange(
                               "referenceLevel",
-                              parseWorkspaceOptionalEnum<NonNullable<GeneratePayload["referenceLevel"]>>(value),
+                              parseWorkspaceOptionalEnum<
+                                NonNullable<GeneratePayload["referenceLevel"]>
+                              >(value)
                             )
                           }
                           options={referenceLevelOptions}
@@ -687,21 +921,30 @@ export function WorkspacePage({
                       <div className="form-item-label">参考文章</div>
                       <TextArea
                         value={articleDraft.sourceArticle}
-                        onChange={(event) => onArticleFieldChange("sourceArticle", event.target.value.slice(0, 5000))}
+                        onChange={(event) =>
+                          onArticleFieldChange(
+                            "sourceArticle",
+                            event.target.value.slice(0, 5000)
+                          )
+                        }
                         autoSize={{ minRows: 8, maxRows: 12 }}
                         placeholder="粘贴参考文章、链接摘要，或导入文本文件"
                         maxLength={5000}
                       />
                       <div className="helper-row">
-                        <span className="helper-text">{(articleDraft.sourceArticle ?? "").length}/5000</span>
-                        <Button onClick={onSourceFilePick} icon={<FileTextOutlined />}>
+                        <span className="helper-text">
+                          {(articleDraft.sourceArticle ?? "").length}/5000
+                        </span>
+                        <Button
+                          onClick={onSourceFilePick}
+                          icon={<FileTextOutlined />}
+                        >
                           导入文件
                         </Button>
                       </div>
                     </div>
                   </>
                 ) : null}
-
               </div>
             ) : null}
           </div>
@@ -711,26 +954,77 @@ export function WorkspacePage({
           <div className="ui-card results-card">
             <div className="card-title-plain">生成结果</div>
 
-            <div className="article-content-area" style={{ position: "relative" }}>
+            <div
+              className="article-content-area"
+              style={{ position: "relative" }}
+            >
               <div className="editor-toolbar" aria-label="编辑工具栏">
                 <Tooltip title="一级标题">
-                  <Button size="small" type="text" disabled={editorDisabled} onClick={() => toggleHeading(1)}>
+                  <Button
+                    size="small"
+                    type="text"
+                    disabled={editorDisabled}
+                    onClick={() => toggleHeading(1)}
+                  >
                     H1
                   </Button>
                 </Tooltip>
                 <Tooltip title="二级标题">
-                  <Button size="small" type="text" disabled={editorDisabled} onClick={() => toggleHeading(2)}>
+                  <Button
+                    size="small"
+                    type="text"
+                    disabled={editorDisabled}
+                    onClick={() => toggleHeading(2)}
+                  >
                     H2
                   </Button>
                 </Tooltip>
+                <Tooltip title="三级标题">
+                  <Button
+                    size="small"
+                    type="text"
+                    disabled={editorDisabled}
+                    onClick={() => toggleHeading(3)}
+                  >
+                    H3
+                  </Button>
+                </Tooltip>
+                <Tooltip title="四级标题">
+                  <Button
+                    size="small"
+                    type="text"
+                    disabled={editorDisabled}
+                    onClick={() => toggleHeading(4)}
+                  >
+                    H4
+                  </Button>
+                </Tooltip>
                 <Tooltip title="加粗">
-                  <Button size="small" type="text" icon={<BoldOutlined />} disabled={editorDisabled} onClick={() => runEditorCommand("bold")} />
+                  <Button
+                    size="small"
+                    type="text"
+                    icon={<BoldOutlined />}
+                    disabled={editorDisabled}
+                    onClick={() => runEditorCommand("bold")}
+                  />
                 </Tooltip>
                 <Tooltip title="斜体">
-                  <Button size="small" type="text" icon={<ItalicOutlined />} disabled={editorDisabled} onClick={() => runEditorCommand("italic")} />
+                  <Button
+                    size="small"
+                    type="text"
+                    icon={<ItalicOutlined />}
+                    disabled={editorDisabled}
+                    onClick={() => runEditorCommand("italic")}
+                  />
                 </Tooltip>
                 <Tooltip title="下划线">
-                  <Button size="small" type="text" icon={<UnderlineOutlined />} disabled={editorDisabled} onClick={() => runEditorCommand("underline")} />
+                  <Button
+                    size="small"
+                    type="text"
+                    icon={<UnderlineOutlined />}
+                    disabled={editorDisabled}
+                    onClick={() => runEditorCommand("underline")}
+                  />
                 </Tooltip>
                 <Popover
                   content={
@@ -742,6 +1036,7 @@ export function WorkspacePage({
                           className="editor-color-swatch"
                           style={{ background: color }}
                           aria-label={`文字颜色 ${color}`}
+                          onMouseDown={(event) => event.preventDefault()}
                           onClick={() => toggleColorSelection("color", color)}
                         />
                       ))}
@@ -751,7 +1046,14 @@ export function WorkspacePage({
                   placement="bottom"
                   arrow={false}
                 >
-                  <Button size="small" type="text" icon={<FontColorsOutlined />} disabled={editorDisabled} title="文字颜色" />
+                  <Button
+                    size="small"
+                    type="text"
+                    icon={<FontColorsOutlined />}
+                    disabled={editorDisabled}
+                    title="文字颜色"
+                    onMouseDown={saveEditorSelection}
+                  />
                 </Popover>
                 <Popover
                   content={
@@ -763,7 +1065,10 @@ export function WorkspacePage({
                           className="editor-color-swatch"
                           style={{ background: color }}
                           aria-label={`背景颜色 ${color}`}
-                          onClick={() => toggleColorSelection("background-color", color)}
+                          onMouseDown={(event) => event.preventDefault()}
+                          onClick={() =>
+                            toggleColorSelection("background-color", color)
+                          }
                         />
                       ))}
                     </div>
@@ -772,7 +1077,14 @@ export function WorkspacePage({
                   placement="bottom"
                   arrow={false}
                 >
-                  <Button size="small" type="text" icon={<BgColorsOutlined />} disabled={editorDisabled} title="背景颜色" />
+                  <Button
+                    size="small"
+                    type="text"
+                    icon={<BgColorsOutlined />}
+                    disabled={editorDisabled}
+                    title="背景颜色"
+                    onMouseDown={saveEditorSelection}
+                  />
                 </Popover>
                 <Popover
                   content={
@@ -782,6 +1094,7 @@ export function WorkspacePage({
                           key={size.value}
                           type="button"
                           className="editor-font-size-option"
+                          onMouseDown={(event) => event.preventDefault()}
                           onClick={() => toggleFontSizeSelection(size.value)}
                         >
                           {size.label}
@@ -793,13 +1106,32 @@ export function WorkspacePage({
                   placement="bottom"
                   arrow={false}
                 >
-                  <Button size="small" type="text" icon={<FontSizeOutlined />} disabled={editorDisabled} title="字体大小" />
+                  <Button
+                    size="small"
+                    type="text"
+                    icon={<FontSizeOutlined />}
+                    disabled={editorDisabled}
+                    title="字体大小"
+                    onMouseDown={saveEditorSelection}
+                  />
                 </Popover>
                 <Tooltip title="无序列表">
-                  <Button size="small" type="text" icon={<UnorderedListOutlined />} disabled={editorDisabled} onClick={() => runEditorCommand("insertUnorderedList")} />
+                  <Button
+                    size="small"
+                    type="text"
+                    icon={<UnorderedListOutlined />}
+                    disabled={editorDisabled}
+                    onClick={() => runEditorCommand("insertUnorderedList")}
+                  />
                 </Tooltip>
                 <Tooltip title="有序列表">
-                  <Button size="small" type="text" icon={<OrderedListOutlined />} disabled={editorDisabled} onClick={() => runEditorCommand("insertOrderedList")} />
+                  <Button
+                    size="small"
+                    type="text"
+                    icon={<OrderedListOutlined />}
+                    disabled={editorDisabled}
+                    onClick={() => runEditorCommand("insertOrderedList")}
+                  />
                 </Tooltip>
                 <Tooltip title="上传图片">
                   <Button
@@ -825,9 +1157,19 @@ export function WorkspacePage({
               {isGenerating && (
                 <div className="image-gen-overlay">
                   <Spin
-                    indicator={<LoadingOutlined style={{ fontSize: 38, color: "rgba(255,255,255,0.92)" }} spin />}
+                    indicator={
+                      <LoadingOutlined
+                        style={{
+                          fontSize: 38,
+                          color: "rgba(255,255,255,0.92)",
+                        }}
+                        spin
+                      />
+                    }
                   />
-                  <span className="image-gen-overlay-text">正在生成文章...</span>
+                  <span className="image-gen-overlay-text">
+                    正在生成文章...
+                  </span>
                 </div>
               )}
               <div
@@ -843,7 +1185,15 @@ export function WorkspacePage({
               {isGeneratingImages && (
                 <div className="image-gen-overlay">
                   <Spin
-                    indicator={<LoadingOutlined style={{ fontSize: 38, color: "rgba(255,255,255,0.92)" }} spin />}
+                    indicator={
+                      <LoadingOutlined
+                        style={{
+                          fontSize: 38,
+                          color: "rgba(255,255,255,0.92)",
+                        }}
+                        spin
+                      />
+                    }
                   />
                   <span className="image-gen-overlay-text">
                     <PictureOutlined style={{ marginRight: 6 }} />
@@ -855,9 +1205,16 @@ export function WorkspacePage({
                 <div className="result-loading-overlay">
                   <div className="result-loading-inner">
                     <Spin
-                      indicator={<LoadingOutlined style={{ fontSize: 32, color: "#5aa978" }} spin />}
+                      indicator={
+                        <LoadingOutlined
+                          style={{ fontSize: 32, color: "#5aa978" }}
+                          spin
+                        />
+                      }
                     />
-                    <span className="result-loading-text">正在发送到草稿箱...</span>
+                    <span className="result-loading-text">
+                      正在发送到草稿箱...
+                    </span>
                   </div>
                 </div>
               )}
@@ -869,14 +1226,27 @@ export function WorkspacePage({
                   size="small"
                   icon={<EyeOutlined />}
                   onClick={onPreview}
-                  disabled={isGenerating || isSendingDraft || !resultMarkdown.trim()}
+                  disabled={
+                    isGenerating || isSendingDraft || !resultMarkdown.trim()
+                  }
                 >
                   预览
                 </Button>
-                <Button size="small" icon={<CopyOutlined />} onClick={onCopyMarkdown} disabled={isGenerating || isSendingDraft}>
+                <Button
+                  size="small"
+                  icon={<CopyOutlined />}
+                  onClick={onCopyMarkdown}
+                  disabled={isGenerating || isSendingDraft}
+                >
                   复制
                 </Button>
-                <Button size="small" icon={<DeleteOutlined />} danger onClick={onClearResult} disabled={isGenerating || isSendingDraft}>
+                <Button
+                  size="small"
+                  icon={<DeleteOutlined />}
+                  danger
+                  onClick={onClearResult}
+                  disabled={isGenerating || isSendingDraft}
+                >
                   清空
                 </Button>
                 {resultMarkdown.trim() ? (
