@@ -1,7 +1,7 @@
 import type { NextConfig } from "next";
 
 const apiBaseUrl =
-  process.env.NODE_ENV === "production" ? "" : "http://49.235.172.63:3100";
+  process.env.NODE_ENV === "production" ? "" : "http://localhost:3100";
 
 const nextConfig: NextConfig = {
   devIndicators: false,
