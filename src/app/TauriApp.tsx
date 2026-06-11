@@ -69,6 +69,7 @@ import { LoginPanel } from "./LoginPanel";
 import { MembershipPage } from "../components/pages/MembershipPage";
 import { WechatPreviewModal } from "../components/WechatPreviewModal";
 import { SettingsPage } from "../components/pages/SettingsPage";
+import { articleMarkdownToCarouselImages, buildWechatCarouselHtml } from "../lib/wechat-carousel";
 
 const MEMBER_BACKEND_BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL?.trim() || "/api";
 const CONTENT_BACKEND_BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL?.trim() || "/api";
@@ -1104,9 +1105,56 @@ function InnerApp() {
         wechatAppSecret: activeAccount.appSecret,
         wechatThumbMediaId: activeAccount.thumbMediaId,
       });
-      message.success(result.mediaId ? `已发送到草稿箱：${result.mediaId}` : "已发送到草稿箱");
+      message.success("推送成功");
     } catch (error) {
       message.error(error instanceof Error ? error.message : "发送到草稿箱失败");
+    } finally {
+      setIsSendingDraft(false);
+    }
+  };
+
+  const handleSendCarouselDraft = async () => {
+    if (!activeAccount) {
+      message.warning("Please select a WeChat account first");
+      return;
+    }
+    if (!resultMarkdown.trim()) {
+      message.warning("Please generate article content first");
+      return;
+    }
+    if (!activeAccount.appId.trim() || !activeAccount.appSecret.trim()) {
+      message.warning("Please complete AppID and AppSecret for this account");
+      return;
+    }
+    if (!activeAccount.thumbMediaId.trim()) {
+      message.warning("Please upload a cover image or fill in thumb_media_id first");
+      return;
+    }
+
+    const title = draftMeta.title.trim() || extractTitleFromMarkdown(resultMarkdown, articleDraft.topic);
+    if (!title) {
+      message.warning("Please add an article title first");
+      return;
+    }
+
+    setIsSendingDraft(true);
+    try {
+      const cleanMarkdown = stripUnicodeReplacementChars(resultMarkdown);
+      const carouselImages = await articleMarkdownToCarouselImages(cleanMarkdown, title, activeAccount.name);
+      const contentHtml = stripUnicodeReplacementChars(buildWechatCarouselHtml(carouselImages));
+      const result = await sendWechatDraft(CONTENT_BACKEND_BASE_URL, {
+        title,
+        author: draftMeta.author.trim() || activeAccount.name,
+        digest: draftMeta.digest.trim(),
+        contentMd: cleanMarkdown,
+        contentHtml,
+        wechatAppId: activeAccount.appId,
+        wechatAppSecret: activeAccount.appSecret,
+        wechatThumbMediaId: activeAccount.thumbMediaId,
+      });
+      message.success("推送成功");
+    } catch (error) {
+      message.error(error instanceof Error ? error.message : "Failed to send carousel draft");
     } finally {
       setIsSendingDraft(false);
     }
@@ -1169,6 +1217,12 @@ function InnerApp() {
 
   return (
     <div className="app-container">
+      <div className="feature-ticker" role="status" aria-label="\u529f\u80fd\u516c\u544a">
+        <div className="feature-ticker-track">
+          <span>{"\u65b0\u589e\uff1a\u6587\u7ae0\u53ef\u4e00\u952e\u751f\u6210\u56fe\u7247\u8f6e\u64ad\uff0c\u5e76\u63a8\u9001\u5230\u516c\u4f17\u53f7\u8349\u7a3f\u7bb1\uff0c\u5feb\u6765\u8bd5\u8bd5\u5427"}</span>
+          <span>{"\u65b0\u589e\uff1a\u6587\u7ae0\u53ef\u4e00\u952e\u751f\u6210\u56fe\u7247\u8f6e\u64ad\uff0c\u5e76\u63a8\u9001\u5230\u516c\u4f17\u53f7\u8349\u7a3f\u7bb1\uff0c\u5feb\u6765\u8bd5\u8bd5\u5427"}</span>
+        </div>
+      </div>
       <Sidebar
         activeView={activeView}
         currentUser={currentUser}
@@ -1203,7 +1257,16 @@ function InnerApp() {
                 loading={isSendingDraft}
                 disabled={isGenerating}
               >
-                {isSendingDraft ? "发送中..." : "发送到草稿箱"}
+                {isSendingDraft ? "\u63a8\u9001\u4e2d..." : "\u6587\u7ae0\u63a8\u9001"}
+              </Button>
+              <Button
+                className="header-send-draft-btn"
+                icon={<SendOutlined />}
+                onClick={handleSendCarouselDraft}
+                loading={isSendingDraft}
+                disabled={isGenerating || !resultMarkdown.trim()}
+              >
+                {"\u8f6e\u64ad\u63a8\u9001"}
               </Button>
               <Button
                 className="header-generate-btn"

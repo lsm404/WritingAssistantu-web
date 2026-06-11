@@ -31,6 +31,49 @@ body {
   overflow-x: hidden;
 }
 
+
+.feature-ticker {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 4000;
+  height: 28px;
+  overflow: hidden;
+  background: #16a34a;
+  color: #ffffff;
+  box-shadow: 0 2px 8px rgba(22, 163, 74, 0.22);
+  pointer-events: none;
+}
+
+
+.feature-ticker-track {
+  display: inline-flex;
+  min-width: max-content;
+  height: 28px;
+  align-items: center;
+  gap: 64px;
+  white-space: nowrap;
+  animation: feature-ticker-scroll 18s linear infinite;
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0;
+}
+
+.feature-ticker-track span {
+  display: inline-block;
+  padding-left: 64px;
+}
+
+@keyframes feature-ticker-scroll {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(-50%);
+  }
+}
+
 .auth-loading-screen {
   display: flex;
   align-items: center;
@@ -4942,4 +4985,9 @@ body {
     min-height: 300px;
     overflow: visible;
   }
+}
+
+/* Keep fixed feature ticker from covering the app shell. */
+.app-container {
+  padding-top: 28px !important;
 }
