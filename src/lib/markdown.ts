@@ -54,7 +54,7 @@ function renderInlineMarkdown(text: string) {
 }
 
 export function markdownToWechatHtml(markdown: string) {
-  const lines = markdown.replace(/\r\n/g, "\n").trim().split("\n");
+  const lines = String(markdown || "").replace(/\r\n/g, "\n").trim().split("\n");
   const html: string[] = [];
   let paragraph: string[] = [];
   let listItems: string[] = [];
@@ -116,33 +116,87 @@ export function markdownToWechatHtml(markdown: string) {
   return html.join("\n");
 }
 
+function isImageBlock(block: string) {
+  return /^!\[[^\]]*\]\([^)]+\)$/.test(block.trim());
+}
+
+function isHeadingBlock(block: string) {
+  return /^#{1,6}\s+.+$/.test(block.trim());
+}
+
+export function partitionMarkdownForImages(markdown: string, count: number) {
+  const normalizedMarkdown = String(markdown || "").trim();
+  if (!normalizedMarkdown || count <= 0) {
+    return {
+      prefixMarkdown: "",
+      sections: [] as string[],
+    };
+  }
+
+  const blocks = normalizedMarkdown
+    .split(/\n\s*\n+/)
+    .map((block) => block.trim())
+    .filter(Boolean);
+
+  let prefixEnd = 0;
+  while (prefixEnd < blocks.length && isHeadingBlock(blocks[prefixEnd])) {
+    prefixEnd += 1;
+  }
+
+  const prefixBlocks = blocks.slice(0, prefixEnd);
+  const bodyBlocks = blocks.slice(prefixEnd).filter((block) => !isImageBlock(block));
+  if (!bodyBlocks.length) {
+    return {
+      prefixMarkdown: prefixBlocks.join("\n\n"),
+      sections: [],
+    };
+  }
+
+  const sectionCount = Math.max(1, Math.min(count, bodyBlocks.length));
+  const sections = Array.from({ length: sectionCount }, (_, index) => {
+    const start = Math.floor((index * bodyBlocks.length) / sectionCount);
+    const end = Math.floor(((index + 1) * bodyBlocks.length) / sectionCount);
+    return bodyBlocks.slice(start, end).join("\n\n").trim();
+  }).filter(Boolean);
+
+  return {
+    prefixMarkdown: prefixBlocks.join("\n\n"),
+    sections,
+  };
+}
+
 export function mergeArticleWithImages(markdown: string, imageUrls: string[]) {
-  if (!imageUrls.length) return markdown;
-  const lines = markdown.split("\n");
-  const result: string[] = [];
+  const cleanUrls = imageUrls.map((url) => String(url || "").trim()).filter(Boolean);
+  if (!cleanUrls.length) return markdown;
+
+  const normalizedMarkdown = String(markdown || "").trim();
+  if (!normalizedMarkdown) {
+    return cleanUrls.map((url, index) => `![配图 ${index + 1}](${url})`).join("\n\n");
+  }
+
+  const { prefixMarkdown, sections } = partitionMarkdownForImages(normalizedMarkdown, cleanUrls.length);
+  if (!sections.length) {
+    return [normalizedMarkdown, ...cleanUrls.map((url, index) => `![配图 ${index + 1}](${url})`)].join("\n\n");
+  }
+
+  const mergedBlocks: string[] = [];
+  if (prefixMarkdown) {
+    mergedBlocks.push(prefixMarkdown);
+  }
+
   let inserted = 0;
-  const paragraphIndexes = lines
-    .map((line, index) => ({ line: line.trim(), index }))
-    .filter((item) => item.line && !item.line.startsWith("#"))
-    .map((item) => item.index);
-
-  const interval = Math.max(2, Math.floor(paragraphIndexes.length / (imageUrls.length + 1)));
-  const targets = new Set(paragraphIndexes.filter((_, index) => index > 0 && index % interval === 0).slice(0, imageUrls.length));
-
-  lines.forEach((line, index) => {
-    result.push(line);
-    if (targets.has(index) && inserted < imageUrls.length) {
-      result.push("");
-      result.push(`![配图 ${inserted + 1}](${imageUrls[inserted]})`);
+  sections.forEach((section) => {
+    mergedBlocks.push(section);
+    if (inserted < cleanUrls.length) {
+      mergedBlocks.push(`![配图 ${inserted + 1}](${cleanUrls[inserted]})`);
       inserted += 1;
     }
   });
 
-  while (inserted < imageUrls.length) {
-    result.push("");
-    result.push(`![配图 ${inserted + 1}](${imageUrls[inserted]})`);
+  while (inserted < cleanUrls.length) {
+    mergedBlocks.push(`![配图 ${inserted + 1}](${cleanUrls[inserted]})`);
     inserted += 1;
   }
 
-  return result.join("\n");
+  return mergedBlocks.join("\n\n");
 }

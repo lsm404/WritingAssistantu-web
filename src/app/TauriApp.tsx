@@ -70,6 +70,7 @@ import { MembershipPage } from "../components/pages/MembershipPage";
 import { WechatPreviewModal } from "../components/WechatPreviewModal";
 import { SettingsPage } from "../components/pages/SettingsPage";
 import { articleMarkdownToCarouselImages, buildWechatCarouselHtml } from "../lib/wechat-carousel";
+import { mergeArticleWithImages, partitionMarkdownForImages } from "../lib/markdown";
 
 const MEMBER_BACKEND_BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL?.trim() || "/api";
 const CONTENT_BACKEND_BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL?.trim() || "/api";
@@ -448,6 +449,7 @@ function InnerApp() {
     () => (canGenerateImages ? articleDraft : { ...articleDraft, imageCount: 0, imagePrompt: "" }),
     [articleDraft, canGenerateImages],
   );
+  const hideCarouselDraftButton = (effectiveArticleDraft.imageCount ?? 0) > 0;
 
   const updateActiveAccount = (patch: Partial<WechatAccount>) => {
     if (!activeAccount) return;
@@ -624,10 +626,7 @@ function InnerApp() {
   };
 
   const buildIllustrationPrompts = (articleMd: string, title: string, count: number, imagePrompt?: string) => {
-    const sections = articleMd
-      .split("\n")
-      .map((line) => line.trim())
-      .filter((line) => line && !line.startsWith("![](") && !line.startsWith("# "));
+    const { sections } = partitionMarkdownForImages(articleMd, count);
 
     const styleRequirement = imagePrompt
       ? `图片具体要求：${imagePrompt}`
@@ -643,8 +642,7 @@ function InnerApp() {
 
     return Array.from({ length: count }, (_, index) => {
       // 均匀分布：从文章不同位置选取内容作为配图依据
-      const chunkIdx = Math.floor((index * sections.length) / count);
-      const chunk = sections[chunkIdx] || sections[sections.length - 1] || title;
+      const chunk = sections[index] || sections[sections.length - 1] || title;
       return [
         "文章配图，中文内容理解后生成画面。",
         styleRequirement,
@@ -652,15 +650,6 @@ function InnerApp() {
         `配图重点：${chunk.replace(/^#+\s*/, "").slice(0, 120)}`,
       ].join(" ");
     });
-  };
-
-  const mergeArticleWithImages = (articleMd: string, imageUrls: string[]) => {
-    if (!imageUrls.length) {
-      return articleMd;
-    }
-
-    const imageBlock = imageUrls.map((url) => `![](${url})`).join("\n\n");
-    return articleMd.trim() ? `${imageBlock}\n\n${articleMd.trimStart()}` : imageBlock;
   };
 
   const generateArticleIllustrations = async ({
@@ -684,6 +673,7 @@ function InnerApp() {
           size: "1024x1024",
           quality: "standard",
           n: 1,
+          watermark: false,
           authToken: currentToken,
           baseUrl: CONTENT_BACKEND_BASE_URL,
         }),
@@ -1259,15 +1249,17 @@ function InnerApp() {
               >
                 {isSendingDraft ? "\u63a8\u9001\u4e2d..." : "\u6587\u7ae0\u63a8\u9001"}
               </Button>
-              <Button
-                className="header-send-draft-btn"
-                icon={<SendOutlined />}
-                onClick={handleSendCarouselDraft}
-                loading={isSendingDraft}
-                disabled={isGenerating || !resultMarkdown.trim()}
-              >
-                {"\u8f6e\u64ad\u63a8\u9001"}
-              </Button>
+              {!hideCarouselDraftButton ? (
+                <Button
+                  className="header-send-draft-btn"
+                  icon={<SendOutlined />}
+                  onClick={handleSendCarouselDraft}
+                  loading={isSendingDraft}
+                  disabled={isGenerating || !resultMarkdown.trim()}
+                >
+                  {"\u8f6e\u64ad\u63a8\u9001"}
+                </Button>
+              ) : null}
               <Button
                 className="header-generate-btn"
                 type="primary"
@@ -1387,6 +1379,7 @@ function InnerApp() {
           <AgentDashboardPage
             authToken={authToken || ""}
             baseUrl={MEMBER_BACKEND_BASE_URL}
+            currentUser={currentUser}
           />
         ) : null}
 

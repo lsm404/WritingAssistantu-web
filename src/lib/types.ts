@@ -75,6 +75,10 @@ export interface AuthUser {
   status: string;
   signupInviteCode?: string | null;
   membershipContactWechat?: string;
+  ownedAgent?: {
+    inviteCode: string;
+    canGrantMembership: boolean;
+  };
   createdAt: string;
   updatedAt: string;
 }
