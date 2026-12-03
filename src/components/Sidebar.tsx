@@ -4,6 +4,7 @@ import {
   CheckCircleFilled,
   LockOutlined,
   MessageOutlined,
+  PlayCircleOutlined,
   SettingOutlined,
   TeamOutlined,
 } from "@ant-design/icons";
@@ -124,6 +125,10 @@ export function Sidebar({
         <button className={`nav-item${activeView === "workspace" ? " active" : ""}`} onClick={() => onViewChange("workspace")}>
           <AppstoreOutlined />
           <span>工作台</span>
+        </button>
+        <button className={`nav-item video-nav-item${activeView === "video" ? " active" : ""}`} onClick={() => onViewChange("video")}>
+          <PlayCircleOutlined />
+          <span>视频解析</span>
         </button>
         <button className={`nav-item${activeView === "membership" ? " active" : ""}`} onClick={() => onViewChange("membership")}>
           <LockOutlined />

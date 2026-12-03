@@ -540,3 +540,99 @@ export async function saveUserWechatAccounts(
   if (!response.ok) await parseError(response);
   return response.json();
 }
+
+// ===== 视频解析 =====
+
+const VIDEO_PARSE_QUOTA_KEY = "openclaw.videoParseUsedDates";
+const VIDEO_PARSE_FREE_LIMIT = 1;
+
+/** 获取今日（本地日期 YYYY-MM-DD）免费视频解析使用情况 */
+export function getVideoParseLocalQuota(): { hasFreeQuota: boolean; usedToday: number; freeLimit: number } {
+  try {
+    const today = new Date().toLocaleDateString("sv"); // YYYY-MM-DD
+    const raw = window.localStorage.getItem(VIDEO_PARSE_QUOTA_KEY);
+    const data = raw ? (JSON.parse(raw) as Record<string, number>) : {};
+    const usedToday = data[today] ?? 0;
+    return {
+      hasFreeQuota: usedToday < VIDEO_PARSE_FREE_LIMIT,
+      usedToday,
+      freeLimit: VIDEO_PARSE_FREE_LIMIT,
+    };
+  } catch {
+    return { hasFreeQuota: true, usedToday: 0, freeLimit: VIDEO_PARSE_FREE_LIMIT };
+  }
+}
+
+/** 记录一次本地视频解析使用 */
+export function recordVideoParseLocalUsage(): void {
+  try {
+    const today = new Date().toLocaleDateString("sv");
+    const raw = window.localStorage.getItem(VIDEO_PARSE_QUOTA_KEY);
+    const data = raw ? (JSON.parse(raw) as Record<string, number>) : {};
+    // 只保留近 7 天数据，避免无限增长
+    const cutoff = new Date();
+    cutoff.setDate(cutoff.getDate() - 7);
+    const cutoffStr = cutoff.toLocaleDateString("sv");
+    const cleaned: Record<string, number> = {};
+    for (const [k, v] of Object.entries(data)) {
+      if (k >= cutoffStr) cleaned[k] = v;
+    }
+    cleaned[today] = (cleaned[today] ?? 0) + 1;
+    window.localStorage.setItem(VIDEO_PARSE_QUOTA_KEY, JSON.stringify(cleaned));
+  } catch {
+    // noop
+  }
+}
+
+export interface VideoFormat {
+  format_id: string;
+  url: string;
+  width?: number;
+  height?: number;
+  filesize?: number;
+  /** false 表示是图片 */
+  is_video?: boolean;
+  ext?: string;
+  format_note?: string;
+}
+
+export interface VideoInfo {
+  title?: string;
+  duration?: number;
+  /** "douyin" | "bilibili" | "kuaishou" | "youtube" | "xiaohongshu" 等 */
+  extractor?: string;
+  thumbnail?: string;
+  formats?: VideoFormat[];
+}
+
+export async function parseVideoUrl(
+  baseUrl: string,
+  url: string,
+): Promise<VideoInfo> {
+  // 规避 baseUrl（如 "/api"）与 "/api/v1/..." 重复拼接产生 /api/api/v1/...
+  const cleanBase = baseUrl.endsWith("/api") ? baseUrl.slice(0, -4) : baseUrl;
+  const response = await fetch(`${cleanBase}/api/v1/miniapp/video/parse`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({ url }),
+  });
+
+  if (!response.ok) {
+    await parseError(response);
+  }
+
+  const json = (await response.json()) as {
+    ok: boolean;
+    data?: VideoInfo;
+    error?: string;
+    message?: string;
+  };
+
+  if (!json.ok || !json.data) {
+    throw new Error(json.error || json.message || "解析失败");
+  }
+
+  return json.data;
+}

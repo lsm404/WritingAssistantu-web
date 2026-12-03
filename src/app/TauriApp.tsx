@@ -21,6 +21,10 @@ import {
   deleteUserPrompt,
   fetchUserWechatAccounts,
   saveUserWechatAccounts,
+  parseVideoUrl,
+  getVideoParseLocalQuota,
+  recordVideoParseLocalUsage,
+  type VideoInfo,
 } from "../lib/openclaw-api";
 import { copyText } from "../lib/clipboard";
 import { isValidEmailAddress, normalizeEmailInput } from "../lib/email";
@@ -65,6 +69,7 @@ import { ModelPage } from "../components/pages/ModelPage";
 import { PlaceholderPage } from "../components/pages/PlaceholderPage";
 import { AgentDashboardPage } from "../components/pages/AgentDashboardPage";
 import { ImagePage } from "../components/pages/ImagePage";
+import { VideoPage } from "../components/pages/VideoPage";
 import { LoginPanel } from "./LoginPanel";
 import { MembershipPage } from "../components/pages/MembershipPage";
 import { WechatPreviewModal } from "../components/WechatPreviewModal";
@@ -164,7 +169,7 @@ function InnerApp() {
   const [checkoutLoading, setCheckoutLoading] = useState("");
   const router = useRouter();
   const pathname = usePathname();
-  const validViews = ["workspace", "prompt", "wechat", "model", "placeholder", "agent", "image", "membership", "settings"];
+  const validViews = ["workspace", "video", "prompt", "wechat", "model", "placeholder", "agent", "image", "membership", "settings"];
   const currentPathView = pathname?.replace(/^\//, "") || "workspace";
   const [activeView, setActiveViewState] = useState<SidebarView>(
     validViews.includes(currentPathView) ? (currentPathView as SidebarView) : "workspace"
@@ -218,6 +223,14 @@ function InnerApp() {
   const prevPromptIdRef = useRef<string | null>(null);
   /** 公众号卡片页「上传封面」时指定目标账号 id（非弹窗编辑态） */
   const coverPickAccountIdRef = useRef<string | null>(null);
+
+  // ===== 视频解析状态 =====
+  const [videoUrl, setVideoUrl] = useState("");
+  const [isParsingVideo, setIsParsingVideo] = useState(false);
+  const [videoInfo, setVideoInfo] = useState<VideoInfo | null>(null);
+  const [videoParseQuota, setVideoParseQuota] = useState(() =>
+    typeof window !== "undefined" ? getVideoParseLocalQuota() : { hasFreeQuota: true, usedToday: 0, freeLimit: 1 }
+  );
 
   useEffect(() => {
     try {
@@ -1169,6 +1182,53 @@ function InnerApp() {
     message.success("已清空生成结果");
   };
 
+  // ===== 视频解析处理 =====
+  const handleParseVideo = async () => {
+    const trimmedUrl = videoUrl.trim();
+    if (!trimmedUrl) {
+      message.warning("请输入视频链接");
+      return;
+    }
+
+    if (!authToken || !currentUser) {
+      message.warning("请先登录再使用视频解析功能");
+      return;
+    }
+
+    const isMember = membership?.isActive === true;
+    if (!isMember) {
+      const quota = getVideoParseLocalQuota();
+      if (!quota.hasFreeQuota) {
+        message.warning("今日免费解析次数已用完，升级会员可无限使用");
+        return;
+      }
+    }
+
+    setIsParsingVideo(true);
+    try {
+      const result = await parseVideoUrl(MEMBER_BACKEND_BASE_URL, trimmedUrl);
+      setVideoInfo(result);
+      // 非会员记录本地使用次数
+      if (!isMember) {
+        recordVideoParseLocalUsage();
+        setVideoParseQuota(getVideoParseLocalQuota());
+      }
+      message.success("视频解析完成");
+    } catch (error) {
+      const msg = error instanceof Error ? error.message : "视频解析失败";
+      if (msg.includes("QUOTA") || msg.includes("额度") || msg.includes("次数")) {
+        message.warning("视频解析次数已用完，升级会员可无限使用");
+        // 同步本地状态
+        recordVideoParseLocalUsage();
+        setVideoParseQuota(getVideoParseLocalQuota());
+      } else {
+        message.error(msg);
+      }
+    } finally {
+      setIsParsingVideo(false);
+    }
+  };
+
   const renderHeaderTitle = () => {
     switch (activeView) {
       case "membership":
@@ -1181,6 +1241,8 @@ function InnerApp() {
         return "模型设置";
       case "image":
         return "AI 图片生成";
+      case "video":
+        return "视频解析";
       case "settings":
         return "应用设置";
       default:
@@ -1209,8 +1271,8 @@ function InnerApp() {
     <div className="app-container">
       <div className="feature-ticker" role="status" aria-label="\u529f\u80fd\u516c\u544a">
         <div className="feature-ticker-track">
-          <span>{"\u65b0\u589e\uff1a\u6587\u7ae0\u53ef\u4e00\u952e\u751f\u6210\u56fe\u7247\u8f6e\u64ad\uff0c\u5e76\u63a8\u9001\u5230\u516c\u4f17\u53f7\u8349\u7a3f\u7bb1\uff0c\u5feb\u6765\u8bd5\u8bd5\u5427"}</span>
-          <span>{"\u65b0\u589e\uff1a\u6587\u7ae0\u53ef\u4e00\u952e\u751f\u6210\u56fe\u7247\u8f6e\u64ad\uff0c\u5e76\u63a8\u9001\u5230\u516c\u4f17\u53f7\u8349\u7a3f\u7bb1\uff0c\u5feb\u6765\u8bd5\u8bd5\u5427"}</span>
+          <span>新增：全网视频无水印解析提取，支持抖音、B站、快手、小红书等，快来试试吧</span>
+          <span>新增：全网视频无水印解析提取，支持抖音、B站、快手、小红书等，快来试试吧</span>
         </div>
       </div>
       <Sidebar
@@ -1302,6 +1364,21 @@ function InnerApp() {
             onClearResult={handleClearResult}
             onPreview={() => setPreviewOpen(true)}
             onRegenerateArticle={() => void handleGenerateArticle(true)}
+          />
+        ) : null}
+
+        {activeView === "video" ? (
+          <VideoPage
+            membership={membership}
+            quota={quota}
+            hasFreeQuota={videoParseQuota.hasFreeQuota}
+            isParsing={isParsingVideo}
+            videoInfo={videoInfo}
+            videoUrl={videoUrl}
+            onUrlChange={setVideoUrl}
+            onParse={() => void handleParseVideo()}
+            onClearResult={() => setVideoInfo(null)}
+            onGoMembership={() => setActiveView("membership")}
           />
         ) : null}
 

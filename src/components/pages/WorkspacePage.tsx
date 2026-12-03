@@ -40,6 +40,7 @@ import {
   type PromptSlot,
 } from "../../lib/app-ui";
 
+
 const { TextArea } = Input;
 
 const editorTextColors = [

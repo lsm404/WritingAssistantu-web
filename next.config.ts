@@ -1,7 +1,9 @@
 import type { NextConfig } from "next";
 
+// const apiBaseUrl =
+//   process.env.NODE_ENV === "production" ? "" : "http://localhost:3100";
 const apiBaseUrl =
-  process.env.NODE_ENV === "production" ? "" : "http://localhost:3100";
+  process.env.NODE_ENV === "production" ? "" : "https://xiezuozhushou.site";
 
 const nextConfig: NextConfig = {
   devIndicators: false,
@@ -11,6 +13,7 @@ const nextConfig: NextConfig = {
   async rewrites() {
     const rewrites = [
       { source: "/workspace", destination: "/" },
+      { source: "/video", destination: "/" },
       { source: "/membership", destination: "/" },
       { source: "/wechat", destination: "/" },
       { source: "/prompt", destination: "/" },

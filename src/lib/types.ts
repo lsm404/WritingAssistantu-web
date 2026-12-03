@@ -222,3 +222,21 @@ export interface ModelConfig {
   textModel: string;
   enableWebSearch: boolean;
 }
+
+export interface VideoParseResponse {
+  ok: boolean;
+  transcript: string;
+  title?: string;
+  platform?: string;
+  duration?: number;
+  quota?: UserQuotaSummary;
+}
+
+export interface VideoParseQuotaStatus {
+  /** 今日是否还有免费次数（非会员） */
+  hasFreeQuota: boolean;
+  /** 今日已使用次数 */
+  usedToday: number;
+  /** 免费限额（非会员默认 1） */
+  freeLimit: number;
+}

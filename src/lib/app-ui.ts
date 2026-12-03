@@ -10,7 +10,7 @@ import type {
   WritingMode,
 } from "./types";
 
-export type SidebarView = "workspace" | "membership" | "wechat" | "model" | "prompt" | "image" | "settings" | "agent";
+export type SidebarView = "workspace" | "video" | "membership" | "wechat" | "model" | "prompt" | "image" | "settings" | "agent";
 
 export type PromptSlot = {
   id: string;
